@@ -1,0 +1,17 @@
+<!-- animated-svg-icons: brand-chrome | licenses: https://github.com/ShivaRajBadu/animated-svg-icons/tree/main/licenses -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" stroke="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ani ani-icon-brand-chrome"><style>.ani .ani-x{transform-box:var(--ani-tb,fill-box);transform-origin:var(--ani-o,var(--ani-o0,center))}
+:is(.ani:not([data-ani-trigger]):hover,.ani[data-ani-trigger=hover]:hover,.ani.ani-playing,.ani[data-ani-trigger=loop],.ani-trigger:hover .ani:not([data-ani-trigger=click],[data-ani-trigger=none]),.ani-trigger:focus-visible .ani:not([data-ani-trigger=click],[data-ani-trigger=none])){overflow:visible}
+:is(.ani:not([data-ani-trigger]):hover,.ani[data-ani-trigger=hover]:hover,.ani.ani-playing,.ani[data-ani-trigger=loop],.ani-trigger:hover .ani:not([data-ani-trigger=click],[data-ani-trigger=none]),.ani-trigger:focus-visible .ani:not([data-ani-trigger=click],[data-ani-trigger=none])) .ani-x{animation:var(--ani-a) calc(var(--ani-duration,600ms) * var(--ani-k,1)) var(--ani-e,ease) calc(var(--ani-delay,0ms) + var(--ani-i,0) * var(--ani-stagger,70ms)) var(--ani-iter,1) both}
+.ani[data-ani-trigger=loop]{--ani-iter:infinite}
+.ani.ani-resetting .ani-x{animation:none!important}
+.ani{transition:scale .15s ease}
+.ani:active:not([data-ani-trigger=none]){scale:.9}
+.ani .ani-t{transform-box:var(--ani-tb,fill-box);transform-origin:var(--ani-o,center);transition:transform var(--ani-toggle,.38s) cubic-bezier(.65,0,.35,1),opacity calc(var(--ani-toggle,.38s) * .7) ease,fill .2s ease,stroke-dashoffset var(--ani-toggle,.38s) cubic-bezier(.65,0,.35,1)}
+.ani .ani-show-on,.ani[data-state=on] .ani-show-off{opacity:0;transform:var(--ani-hide,scale(.5))}
+.ani[data-state=on] .ani-show-on{opacity:1;transform:none}
+.ani[data-state=on] .ani-morph{transform:var(--ani-on)}
+.ani .ani-draw-on{stroke-dasharray:1;stroke-dashoffset:1}
+.ani[data-state=on] .ani-draw-on{stroke-dashoffset:0;transition-delay:.08s}
+.ani .ani-fill-on{fill:transparent}
+.ani[data-state=on] .ani-fill-on{fill:currentColor}
+@media (prefers-reduced-motion:reduce){.ani:not([data-ani-motion=always]) .ani-x{animation:none!important}.ani:not([data-ani-motion=always]) .ani-t{transition:none!important}}.ani-spin{--ani-a:ani-spin;--ani-k:1.3;--ani-e:cubic-bezier(.65,0,.35,1)}@keyframes ani-spin{0%{transform:rotate(0)}100%{transform:rotate(var(--ani-deg,360deg))}}</style><path d="M12 2C8.842 2 6.026 3.464 4.193 5.751l3.295 5.707A4.545 4.545 0 0 1 12 7.454h8.909A10 10 0 0 0 12 2zM3.609 6.558A9.953 9.953 0 0 0 2 12c0 5.01 3.683 9.159 8.491 9.887l3.294-5.706a4.542 4.542 0 0 1-5.721-1.908z m11.119 1.805a4.538 4.538 0 0 1 1.208 5.909l0.002 0.001h-0.002l-4.454 7.714c0.172 0.008 0.345 0.013 0.518 0.013 5.522 0 10-4.478 10-10 0-1.283-0.242-2.509-0.682-3.637zM12 15.637a3.637 3.637 0 1 1 0-7.274 3.637 3.637 0 0 1 0 7.274Z" class="ani-x ani-spin"/></svg>

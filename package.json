@@ -1,0 +1,102 @@
+{
+  "name": "animated-svg-icons",
+  "version": "0.1.0",
+  "description": "2,300+ free animated SVG icons with hover, click and toggle micro-animations, plus brand logos. Pure SVG + CSS. React, vanilla JS and web component.",
+  "keywords": [
+    "animated-icons",
+    "animated-svg-icons",
+    "svg-icons",
+    "icons",
+    "react-icons",
+    "animated",
+    "micro-interactions",
+    "micro-animations",
+    "hover-animation",
+    "toggle-icons",
+    "brand-icons",
+    "web-components",
+    "css-animation",
+    "icon-library"
+  ],
+  "homepage": "https://shivarajbadu.github.io/animated-svg-icons/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ShivaRajBadu/animated-svg-icons.git"
+  },
+  "bugs": "https://github.com/ShivaRajBadu/animated-svg-icons/issues",
+  "license": "MIT",
+  "author": "Shiva Raj Badu",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./react": {
+      "types": "./dist/react/index.d.ts",
+      "default": "./dist/react/index.js"
+    },
+    "./all": {
+      "types": "./dist/all.d.ts",
+      "default": "./dist/all.js"
+    },
+    "./element": {
+      "types": "./dist/element.d.ts",
+      "default": "./dist/element.js"
+    },
+    "./runtime": {
+      "types": "./dist/runtime.d.ts",
+      "default": "./dist/runtime.js"
+    },
+    "./icons/*": "./dist/icons/*.js",
+    "./css": "./dist/animated-icons.css",
+    "./svg/*": "./icons/*",
+    "./manifest.json": "./dist/manifest.json",
+    "./animated-icons.css": "./dist/animated-icons.css"
+  },
+  "sideEffects": [
+    "./dist/element.js",
+    "*.css"
+  ],
+  "files": [
+    "dist",
+    "icons",
+    "scripts",
+    "src",
+    "data",
+    "LICENSE",
+    "licenses"
+  ],
+  "scripts": {
+    "sync": "node scripts/sync-icons.mjs",
+    "build": "node scripts/build.mjs",
+    "prepare": "node scripts/build.mjs",
+    "test": "node tests/react.mjs && node tests/verify.mjs",
+    "filmstrip": "node tests/filmstrip.mjs",
+    "serve": "python3 -m http.server 4517 --directory _site",
+    "sync:brands": "node scripts/sync-brands.mjs"
+  },
+  "peerDependencies": {
+    "react": ">=17"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1",
+    "pngjs": "^7.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "simple-icons": "^16.41.0",
+    "svg-path-bbox": "^2.1.0",
+    "svgpath": "^2.7.2"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

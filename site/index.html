@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Animated SVG Icons — 2,300+ free animated icons for React &amp; the web</title>
+  <meta name="description" content="Free, open-source animated SVG icons: 2,300+ icons with hover, click and toggle micro-animations, plus brand logos. Pure SVG + CSS. React, web component, vanilla JS and copy-paste SVG. MIT.">
+  <meta name="keywords" content="animated icons, animated svg icons, free animated icons, animated icons react, animated icons for website, animated icon library, micro animations, hover icons">
+  <meta property="og:title" content="Animated SVG Icons — free animated icons for React & the web">
+  <meta property="og:description" content="2,300+ animated SVG icons with hover, click and toggle micro-animations. Pure SVG + CSS. MIT.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ff4d2e' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 2 3 14h9l-1 8 10-12h-9l1-8z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap top-row">
+      <a class="brand ani-trigger" href="./">
+        <span class="brand-mark" data-icon="zap" data-trigger="hover"></span>
+        <span>Animated SVG Icons</span>
+      </a>
+      <nav class="top-links">
+        <a href="#usage">Usage</a>
+        <a class="ani-trigger" href="https://github.com/ShivaRajBadu/animated-svg-icons" rel="noopener"><span data-icon="brand-github"></span>GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero wrap">
+      <p class="eyebrow"><span id="count">2,306</span> icons · hover, click &amp; toggle · free &amp; MIT</p>
+      <h1>Free animated SVG icons for React and the web.</h1>
+      <p class="lede">Hover or click any icon. Bells ring, locks click, clocks tick, arrows nudge where they point and menus turn into close buttons. Pure SVG and CSS, no animation library, about 1 kB per icon.</p>
+      <div class="hero-row" id="hero-row"></div>
+    </section>
+
+    <section class="controls-shell">
+      <div class="wrap controls">
+        <label class="search">
+          <span data-icon="search"></span>
+          <input id="q" type="search" placeholder="Search icons, tags or motions…" autocomplete="off" spellcheck="false">
+          <kbd>/</kbd>
+        </label>
+        <select id="category" aria-label="Category"><option value="">All categories</option></select>
+        <div class="seg" role="radiogroup" aria-label="Trigger">
+          <button data-trigger="hover" aria-pressed="true">Hover</button>
+          <button data-trigger="click" aria-pressed="false">Click</button>
+          <button data-trigger="loop" aria-pressed="false">Loop</button>
+        </div>
+        <label class="slider" title="Stroke width"><span>Stroke</span><input id="stroke" type="range" min="1" max="3" step="0.25" value="2"><output id="stroke-out">2</output></label>
+        <label class="slider" title="Animation speed"><span>Speed</span><input id="speed" type="range" min="0.5" max="2" step="0.1" value="1"><output id="speed-out">1×</output></label>
+        <label class="swatch" title="Colour"><input id="color" type="color" value="#18181b"></label>
+      </div>
+      <div class="wrap pills" id="pills"></div>
+    </section>
+
+    <section class="wrap">
+      <p class="result-count" id="result-count"></p>
+      <div class="grid" id="grid"></div>
+      <p class="empty" id="empty" hidden>No icons match. Try another word.</p>
+    </section>
+
+    <section class="wrap usage" id="usage">
+      <h2>Usage</h2>
+      <div class="usage-grid">
+        <article>
+          <h3>Install</h3>
+<pre><code>npm i github:ShivaRajBadu/animated-svg-icons</code></pre>
+          <p>Zero runtime dependencies. Every icon is its own module, so you ship only what you import.</p>
+        </article>
+        <article>
+          <h3>React</h3>
+<pre><code>import { Bell, MenuToggle } from 'animated-svg-icons/react';
+
+&lt;Bell size={24} /&gt;               // hover + click
+&lt;Bell trigger="loop" /&gt;         // always moving
+&lt;MenuToggle on={open} onToggle={setOpen} /&gt;
+&lt;button className="ani-trigger"&gt;  // play on button hover
+  &lt;Bell /&gt; Notifications
+&lt;/button&gt;</code></pre>
+        </article>
+        <article>
+          <h3>Vanilla JS</h3>
+<pre><code>import { createElement, Bell } from 'animated-svg-icons';
+
+document.body.append(
+  createElement(Bell, { size: 32, trigger: 'click' })
+);</code></pre>
+        </article>
+        <article>
+          <h3>Web component (no build)</h3>
+<pre><code>&lt;script type="module"
+  src="https://shivarajbadu.github.io/animated-svg-icons/dist/element.js"&gt;&lt;/script&gt;
+
+&lt;animated-icon name="bell"&gt;&lt;/animated-icon&gt;
+&lt;animated-icon name="menu-toggle"&gt;&lt;/animated-icon&gt;</code></pre>
+        </article>
+        <article>
+          <h3>Plain SVG</h3>
+          <p>Every icon in <code>icons/</code> is a standalone SVG with its animation embedded. Paste it inline into HTML and it animates on hover, and toggles switch on click with no script. (Inside an <code>&lt;img&gt;</code> tag an SVG cannot react to the mouse.)</p>
+        </article>
+        <article>
+          <h3>Tune it with CSS</h3>
+<pre><code>.ani { --ani-duration: 800ms; }   /* speed */
+.ani { --ani-stagger: 40ms; }     /* sequence gap */
+&lt;svg data-ani-trigger="none"&gt;     /* static */</code></pre>
+          <p>Respects <code>prefers-reduced-motion</code>.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="detail" aria-labelledby="detail-name">
+    <form method="dialog" class="detail-close"><button aria-label="Close" data-icon="x"></button></form>
+    <div class="detail-stage ani-trigger" id="detail-stage"></div>
+    <div class="detail-body">
+      <h2 id="detail-name"></h2>
+      <p class="detail-meta" id="detail-meta"></p>
+      <div class="detail-actions">
+        <button class="btn" data-copy="svg"><span data-icon="copy"></span>Copy SVG</button>
+        <button class="btn" data-copy="react"><span data-icon="atom"></span>Copy React</button>
+        <button class="btn" data-copy="html"><span data-icon="code"></span>Copy HTML</button>
+        <a class="btn" id="download" download><span data-icon="download"></span>Download</a>
+      </div>
+      <pre class="detail-code"><code id="detail-code"></code></pre>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <footer class="wrap foot">
+    <p>Animated SVG Icons · MIT. Icon artwork used under its open-source licenses, see <a href="https://github.com/ShivaRajBadu/animated-svg-icons/blob/main/licenses/ARTWORK.txt">artwork licenses</a>. Brand logos are trademarks of their owners.</p>
+  </footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
