@@ -1,6 +1,6 @@
 {
   "name": "animated-svg-icons",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "2,300+ free animated SVG icons with hover, click and toggle micro-animations, plus brand logos. Pure SVG + CSS. React, vanilla JS and web component.",
   "keywords": [
     "animated-icons",
@@ -39,6 +39,14 @@
       "types": "./dist/react/index.d.ts",
       "default": "./dist/react/index.js"
     },
+    "./react/icons/*": {
+      "types": "./dist/react/icon.d.ts",
+      "default": "./dist/react/icons/*.js"
+    },
+    "./icons/*": {
+      "types": "./dist/icon.d.ts",
+      "default": "./dist/icons/*.js"
+    },
     "./all": {
       "types": "./dist/all.d.ts",
       "default": "./dist/all.js"
@@ -51,11 +59,11 @@
       "types": "./dist/runtime.d.ts",
       "default": "./dist/runtime.js"
     },
-    "./icons/*": "./dist/icons/*.js",
     "./css": "./dist/animated-icons.css",
+    "./animated-icons.css": "./dist/animated-icons.css",
     "./svg/*": "./icons/*",
     "./manifest.json": "./dist/manifest.json",
-    "./animated-icons.css": "./dist/animated-icons.css"
+    "./package.json": "./package.json"
   },
   "sideEffects": [
     "./dist/element.js",
@@ -64,20 +72,18 @@
   "files": [
     "dist",
     "icons",
-    "scripts",
-    "src",
-    "data",
-    "LICENSE",
-    "licenses"
+    "licenses",
+    "CHANGELOG.md"
   ],
   "scripts": {
-    "sync": "node scripts/sync-icons.mjs",
     "build": "node scripts/build.mjs",
-    "prepare": "node scripts/build.mjs",
     "test": "node tests/react.mjs && node tests/verify.mjs",
+    "test:package": "node tests/package.mjs",
+    "prepublishOnly": "npm run build && npm test && npm run test:package",
+    "sync": "node scripts/sync-icons.mjs",
+    "sync:brands": "node scripts/sync-brands.mjs",
     "filmstrip": "node tests/filmstrip.mjs",
-    "serve": "python3 -m http.server 4517 --directory _site",
-    "sync:brands": "node scripts/sync-brands.mjs"
+    "serve": "python3 -m http.server 4517 --directory _site"
   },
   "peerDependencies": {
     "react": ">=17"
@@ -98,5 +104,10 @@
   },
   "engines": {
     "node": ">=18"
-  }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "unpkg": "./dist/element.js",
+  "jsdelivr": "./dist/element.js"
 }

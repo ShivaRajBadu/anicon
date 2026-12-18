@@ -7,6 +7,8 @@ Pure SVG + CSS. No animation library. About 1 kB per icon.
 
 [**Browse all icons →**](https://shivarajbadu.github.io/animated-svg-icons/)
 
+[![npm version](https://img.shields.io/npm/v/animated-svg-icons?color=ff4d2e)](https://www.npmjs.com/package/animated-svg-icons)
+[![npm downloads](https://img.shields.io/npm/dm/animated-svg-icons)](https://www.npmjs.com/package/animated-svg-icons)
 [![MIT license](https://img.shields.io/badge/license-MIT-black)](LICENSE)
 [![2,306 icons](https://img.shields.io/badge/icons-2%2C306-ff4d2e)](https://shivarajbadu.github.io/animated-svg-icons/)
 [![zero dependencies](https://img.shields.io/badge/dependencies-0-black)](package.json)
@@ -34,10 +36,25 @@ Pure SVG + CSS. No animation library. About 1 kB per icon.
 ## Install
 
 ```bash
-npm i github:ShivaRajBadu/animated-svg-icons
+npm i animated-svg-icons
+# or: pnpm add animated-svg-icons · yarn add animated-svg-icons · bun add animated-svg-icons
 ```
 
-The package has zero runtime dependencies and builds itself on install. Each icon is its own ES module, so bundlers ship only the icons you import.
+Zero runtime dependencies and TypeScript types included. Every icon is its own ES module, so bundlers ship only the icons you import (one React icon plus the shared runtime is about 13 kB minified, before gzip). React is an optional peer dependency.
+
+| Import | What you get |
+| --- | --- |
+| `animated-svg-icons/react` | React components (`Bell`, `MenuToggle`, `BrandGithub` …) |
+| `animated-svg-icons/react/icons/bell` | one React component as a default export |
+| `animated-svg-icons` | icon data + vanilla renderer (`createElement`, `toSvg`, `createIcons`) |
+| `animated-svg-icons/icons/bell` | one icon's data as a default export |
+| `animated-svg-icons/element` | the `<animated-icon>` web component |
+| `animated-svg-icons/all` | `{ icons }` map of every icon by name (large; for CDN or dynamic use) |
+| `animated-svg-icons/css` | the shared stylesheet, if you'd rather link it than inject it |
+| `animated-svg-icons/svg/bell.svg` | the standalone animated SVG file |
+| `animated-svg-icons/manifest.json` | names, categories, tags, aliases and motion of every icon |
+
+The package is ESM-only and works with Vite, Next.js, Remix, Astro, webpack 5, esbuild, Bun and Node 18+.
 
 ## React
 
@@ -58,7 +75,14 @@ export function Toolbar() {
 }
 ```
 
-Components accept `size`, `color`, `strokeWidth`, `absoluteStrokeWidth`, `trigger`, `duration` and any SVG prop. The `ref` points to the `<svg>`, and `play(ref.current)` replays the animation from code. The components are marked `'use client'` for the Next.js App Router.
+Components accept `size`, `color`, `strokeWidth`, `absoluteStrokeWidth`, `trigger`, `duration` and any SVG prop. The `ref` points to the `<svg>`, and `play(ref.current)` replays the animation from code. The components are marked `'use client'`, so they work in Next.js App Router server components as is.
+
+In Next.js, add the package to `optimizePackageImports` so development builds only compile the icons you use:
+
+```js
+// next.config.js
+export default { experimental: { optimizePackageImports: ['animated-svg-icons'] } };
+```
 
 ## Toggle icons
 
@@ -133,7 +157,7 @@ To replace placeholders on a page:
 ## Web component (no build step)
 
 ```html
-<script type="module" src="https://shivarajbadu.github.io/animated-svg-icons/dist/element.js"></script>
+<script type="module" src="https://cdn.jsdelivr.net/npm/animated-svg-icons@1/dist/element.js"></script>
 
 <animated-icon name="bell"></animated-icon>
 <animated-icon name="loader" trigger="loop" size="32" stroke-width="1.5"></animated-icon>
@@ -141,6 +165,8 @@ To replace placeholders on a page:
 ```
 
 On a toggle, the element's `state` attribute follows clicks. You can also call `el.play()` and `el.toggle()`.
+
+With a bundler, `import 'animated-svg-icons/element';` registers the same element. It loads every icon so any `name` works; for a small bundle, prefer the React or vanilla imports.
 
 ## Plain SVG
 
@@ -227,6 +253,7 @@ Set `--ani-duration` in CSS or pass `duration={900}`.
 npm install
 npm run build            # icons/, dist/ and the demo site in _site/
 npm test                 # React SSR + headless Chromium checks (npx playwright install chromium-headless-shell)
+npm run test:package     # pack the tarball, install it in a fresh project, check imports, types and tree-shaking
 npm run filmstrip -- out.png bell trash lock   # frame-by-frame PNG of chosen icons
 node tests/preview.mjs   # regenerate assets/preview.gif (needs ffmpeg)
 npm run sync:brands      # refresh brand logos
