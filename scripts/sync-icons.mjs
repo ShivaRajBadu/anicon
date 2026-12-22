@@ -73,7 +73,7 @@ const isc = license.slice(0, license.indexOf('---')).trim();
 const mitStart = license.indexOf('The MIT License');
 const mit = mitStart === -1 ? '' : license.slice(mitStart).replace(/\s*\(for the icons listed above\)/, '').trim();
 mkdirSync(join(root, 'licenses'), { recursive: true });
-writeFileSync(join(root, 'licenses', 'ARTWORK.txt'), `Licenses for the icon artwork bundled with animated-svg-icons
+writeFileSync(join(root, 'licenses', 'ARTWORK.txt'), `Licenses for the icon artwork bundled with anicon
 =============================================================
 
 The animations, runtime, tooling and site are MIT licensed (see ../LICENSE).

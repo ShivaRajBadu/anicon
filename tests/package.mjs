@@ -18,7 +18,7 @@ try {
   // 1. Tarball contents
   const [packed] = JSON.parse(run('npm', ['pack', '--json', '--pack-destination', work], root));
   const files = packed.files.map((f) => f.path);
-  for (const must of ['package.json', 'README.md', 'LICENSE', 'licenses/ARTWORK.txt', 'dist/index.js', 'dist/react/index.js', 'dist/react/icons/bell.js', 'dist/icons/bell.js', 'dist/element.js', 'dist/animated-icons.css', 'icons/bell.svg']) {
+  for (const must of ['package.json', 'README.md', 'LICENSE', 'licenses/ARTWORK.txt', 'dist/index.js', 'dist/react/index.js', 'dist/react/icons/bell.js', 'dist/icons/bell.js', 'dist/element.js', 'dist/anicon.css', 'icons/bell.svg']) {
     if (!files.includes(must)) failures.push(`tarball is missing ${must}`);
   }
   const leaked = files.filter((f) => /^(src|scripts|tests|data|site|_site|assets|node_modules)\//.test(f));
@@ -32,13 +32,13 @@ try {
 
   // 3. Runtime use from Node (ESM)
   writeFileSync(join(work, 'use.mjs'), `
-import { Bell, MenuToggle, toSvg } from 'animated-svg-icons';
-import bell from 'animated-svg-icons/icons/bell';
-import { icons } from 'animated-svg-icons/all';
+import { Bell, MenuToggle, toSvg } from 'anicon';
+import bell from 'anicon/icons/bell';
+import { icons } from 'anicon/all';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Bell as RBell, MenuToggle as RMenu, BrandGithub } from 'animated-svg-icons/react';
-import RBell2 from 'animated-svg-icons/react/icons/bell';
+import { Bell as RBell, MenuToggle as RMenu, BrandGithub } from 'anicon/react';
+import RBell2 from 'anicon/react/icons/bell';
 const out = {
   core: toSvg(Bell).startsWith('<svg') && toSvg(Bell).includes('ani-icon-bell'),
   subpath: bell === Bell,
@@ -48,7 +48,7 @@ const out = {
   reactSubpath: RBell2 === RBell,
   reactToggle: renderToStaticMarkup(h(RMenu, { on: true })).includes('data-state="on"'),
   brand: renderToStaticMarkup(h(BrandGithub)).includes('fill="currentColor"'),
-  resolves: ['animated-svg-icons/css', 'animated-svg-icons/svg/bell.svg', 'animated-svg-icons/manifest.json', 'animated-svg-icons/package.json'].every((s) => import.meta.resolve(s)),
+  resolves: ['anicon/css', 'anicon/svg/bell.svg', 'anicon/manifest.json', 'anicon/package.json'].every((s) => import.meta.resolve(s)),
 };
 console.log(JSON.stringify(out));
 `);
@@ -59,13 +59,13 @@ console.log(JSON.stringify(out));
 
   // 4. TypeScript (bundler and node16 resolution, strict)
   writeFileSync(join(work, 'app.tsx'), `
-import { Bell, toSvg, type AnimatedIconData } from 'animated-svg-icons';
-import bell from 'animated-svg-icons/icons/bell';
-import { Bell as RBell, MenuToggle, play, type AnimatedIconProps } from 'animated-svg-icons/react';
-import Heart from 'animated-svg-icons/react/icons/heart';
-const d: AnimatedIconData = bell;
+import { Bell, toSvg, type AniconData } from 'anicon';
+import bell from 'anicon/icons/bell';
+import { Bell as RBell, MenuToggle, play, type AniconProps } from 'anicon/react';
+import Heart from 'anicon/react/icons/heart';
+const d: AniconData = bell;
 const s: string = toSvg(Bell, { trigger: 'loop', size: 32 });
-const p: AnimatedIconProps = { size: 24, trigger: 'hover' };
+const p: AniconProps = { size: 24, trigger: 'hover' };
 export const App = () => (<>
   <RBell {...p} strokeWidth={1.5} ref={(el) => { void play(el); }} />
   <MenuToggle on={true} onToggle={(on: boolean) => console.log(on)} />
@@ -83,8 +83,8 @@ void d; void s;
   }
 
   // 5. Tree-shaking: one icon should not pull in the whole set
-  writeFileSync(join(work, 'one.jsx'), `import { Bell } from 'animated-svg-icons/react'; export default Bell;`);
-  writeFileSync(join(work, 'one-core.js'), `import { Bell, toSvg } from 'animated-svg-icons'; export default toSvg(Bell);`);
+  writeFileSync(join(work, 'one.jsx'), `import { Bell } from 'anicon/react'; export default Bell;`);
+  writeFileSync(join(work, 'one-core.js'), `import { Bell, toSvg } from 'anicon'; export default toSvg(Bell);`);
   for (const entry of ['one.jsx', 'one-core.js']) {
     const out = run('npx', ['esbuild', entry, '--bundle', '--minify', '--format=esm', '--external:react', '--external:react/jsx-runtime', '--log-level=error', '--metafile=meta.json', '--outfile=out.js']);
     void out;

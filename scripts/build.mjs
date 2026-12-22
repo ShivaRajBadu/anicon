@@ -6,8 +6,8 @@
 //   dist/index.js             named exports (Bell, ArrowRight …) + runtime
 //   dist/all.js               { icons } map of every icon and alias (CDN / web component)
 //   dist/react/index.js       React components
-//   dist/element.js           <animated-icon> web component
-//   dist/animated-icons.css   shared stylesheet
+//   dist/element.js           <ani-icon> web component
+//   dist/anicon.css   shared stylesheet
 //   dist/manifest.json        name, motion, categories, tags, aliases
 import { mkdirSync, readFileSync, rmSync, writeFileSync, cpSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -74,7 +74,7 @@ names.sort();
 const runtimeSrc = readFileSync(join(root, 'src', 'runtime.js'), 'utf8').replace("'__ANI_CSS__'", JSON.stringify(css));
 const { toSvg } = await import(`data:text/javascript,${encodeURIComponent(runtimeSrc)}`);
 write(join(dist, 'runtime.js'), banner + runtimeSrc);
-write(join(dist, 'animated-icons.css'), banner + css);
+write(join(dist, 'anicon.css'), banner + css);
 
 // ---- standalone SVGs -----------------------------------------------------
 for (const name of names) {
@@ -84,7 +84,7 @@ for (const name of names) {
   // Toggles still switch when pasted inline without any script.
   if (icon.toggle) svg = svg.replace('<svg ', `<svg onclick="this.dataset.state=this.dataset.state==='on'?'off':'on'" `);
   svg = svg
-    .replace(/^<svg/, `<!-- ${pkg.name}: ${name} | licenses: https://github.com/ShivaRajBadu/animated-svg-icons/tree/main/licenses -->\n<svg`);
+    .replace(/^<svg/, `<!-- ${pkg.name}: ${name} | licenses: https://github.com/ShivaRajBadu/anicon/tree/main/licenses -->\n<svg`);
   write(join(svgDir, `${name}.svg`), `${svg}\n`);
 }
 
@@ -113,7 +113,7 @@ write(join(dist, 'all.js'), `${banner}const icons = ${JSON.stringify(icons)};\n`
 // ---- React ---------------------------------------------------------------
 // "use client": the components use hooks, so Next.js App Router treats them as client components.
 write(join(dist, 'react', 'create.js'), `'use client';\n${readFileSync(join(root, 'src', 'react', 'create.js'), 'utf8')}`);
-// One module per icon (dist/react/icons/<name>.js) so `animated-svg-icons/react/icons/bell`
+// One module per icon (dist/react/icons/<name>.js) so `anicon/react/icons/bell`
 // works and bundlers / Next.js optimizePackageImports can resolve the barrel per icon.
 const reactDisplay = new Map(); // file -> canonical component name
 for (const [id, file] of exportNames) if (!reactDisplay.has(file)) reactDisplay.set(file, id);
@@ -127,14 +127,14 @@ write(join(dist, 'react', 'index.js'), `'use client';\n${banner}export { createR
 cpSync(join(root, 'src', 'element.js'), join(dist, 'element.js'));
 
 // ---- types -----------------------------------------------------------------
-const iconType = `export interface AnimatedIconData { name: string; motion: string; toggle?: boolean; root?: Record<string, string>; tree: [string, Record<string, string | number>, any[]?][] }
+const iconType = `export interface AniconData { name: string; motion: string; toggle?: boolean; root?: Record<string, string>; tree: [string, Record<string, string | number>, any[]?][] }
 export type Trigger = 'hover' | 'click' | 'loop' | 'none';
 export interface RenderOptions { size?: number | string; color?: string; strokeWidth?: number | string; absoluteStrokeWidth?: boolean; trigger?: Trigger; duration?: number | string; class?: string; state?: boolean | 'on' | 'off'; standalone?: boolean }
 export declare const css: string;
 export declare function injectStyles(doc?: Document): void;
-export declare function toSvg(icon: AnimatedIconData, opts?: RenderOptions): string;
-export declare function createElement(icon: AnimatedIconData, opts?: RenderOptions & { document?: Document; attrs?: Record<string, string>; click?: boolean }): SVGSVGElement;
-export declare function createIcons(opts: RenderOptions & { icons: Record<string, AnimatedIconData>; root?: ParentNode; attr?: string }): void;
+export declare function toSvg(icon: AniconData, opts?: RenderOptions): string;
+export declare function createElement(icon: AniconData, opts?: RenderOptions & { document?: Document; attrs?: Record<string, string>; click?: boolean }): SVGSVGElement;
+export declare function createIcons(opts: RenderOptions & { icons: Record<string, AniconData>; root?: ParentNode; attr?: string }): void;
 export declare function play(svg: Element | null): Promise<void>;
 export declare function stop(svg: Element | null): void;
 export declare function bindClick(svg: SVGSVGElement, opts?: { managed?: boolean }): SVGSVGElement;
@@ -143,22 +143,22 @@ export declare function getState(svg: Element | null): boolean;
 export declare function setState(svg: Element | null, on?: boolean): boolean;
 `;
 write(join(dist, 'runtime.d.ts'), iconType);
-write(join(dist, 'index.d.ts'), `export * from './runtime.js';\nimport type { AnimatedIconData } from './runtime.js';\n${[...exportNames.keys()].map((id) => `export declare const ${id}: AnimatedIconData;`).join('\n')}\n`);
-write(join(dist, 'all.d.ts'), `import type { AnimatedIconData } from './runtime.js';\nexport declare const icons: Record<string, AnimatedIconData>;\nexport default icons;\n`);
+write(join(dist, 'index.d.ts'), `export * from './runtime.js';\nimport type { AniconData } from './runtime.js';\n${[...exportNames.keys()].map((id) => `export declare const ${id}: AniconData;`).join('\n')}\n`);
+write(join(dist, 'all.d.ts'), `import type { AniconData } from './runtime.js';\nexport declare const icons: Record<string, AniconData>;\nexport default icons;\n`);
 write(join(dist, 'react', 'index.d.ts'), `import type { ForwardRefExoticComponent, RefAttributes, SVGProps } from 'react';
-import type { AnimatedIconData, Trigger } from '../runtime.js';
-export interface AnimatedIconProps extends Omit<SVGProps<SVGSVGElement>, 'ref' | 'onToggle'> { size?: number | string; color?: string; strokeWidth?: number | string; absoluteStrokeWidth?: boolean; trigger?: Trigger; duration?: number | string; on?: boolean; defaultOn?: boolean; onToggle?: (on: boolean) => void }
-export type AnimatedIconComponent = ForwardRefExoticComponent<AnimatedIconProps & RefAttributes<SVGSVGElement>>;
-export declare function createReactIcon(icon: AnimatedIconData, displayName: string): AnimatedIconComponent;
+import type { AniconData, Trigger } from '../runtime.js';
+export interface AniconProps extends Omit<SVGProps<SVGSVGElement>, 'ref' | 'onToggle'> { size?: number | string; color?: string; strokeWidth?: number | string; absoluteStrokeWidth?: boolean; trigger?: Trigger; duration?: number | string; on?: boolean; defaultOn?: boolean; onToggle?: (on: boolean) => void }
+export type AniconComponent = ForwardRefExoticComponent<AniconProps & RefAttributes<SVGSVGElement>>;
+export declare function createReactIcon(icon: AniconData, displayName: string): AniconComponent;
 export declare function play(svg: Element | null): Promise<void>;
 export declare function stop(svg: Element | null): void;
 export declare function setState(svg: Element | null, on?: boolean): boolean;
 export declare function getState(svg: Element | null): boolean;
-${[...exportNames.keys()].map((id) => `export declare const ${id}: AnimatedIconComponent;`).join('\n')}
+${[...exportNames.keys()].map((id) => `export declare const ${id}: AniconComponent;`).join('\n')}
 `);
-write(join(dist, 'icon.d.ts'), `import type { AnimatedIconData } from './runtime.js';\ndeclare const icon: AnimatedIconData;\nexport default icon;\n`);
-write(join(dist, 'react', 'icon.d.ts'), `import type { AnimatedIconComponent } from './index.js';\ndeclare const Icon: AnimatedIconComponent;\nexport default Icon;\n`);
-write(join(dist, 'element.d.ts'), `export declare class AnimatedIconElement extends HTMLElement { play(): Promise<void>; stop(): void; toggle(on?: boolean): boolean }\ndeclare global { interface HTMLElementTagNameMap { 'animated-icon': AnimatedIconElement } }\n`);
+write(join(dist, 'icon.d.ts'), `import type { AniconData } from './runtime.js';\ndeclare const icon: AniconData;\nexport default icon;\n`);
+write(join(dist, 'react', 'icon.d.ts'), `import type { AniconComponent } from './index.js';\ndeclare const Icon: AniconComponent;\nexport default Icon;\n`);
+write(join(dist, 'element.d.ts'), `export declare class AniconElement extends HTMLElement { play(): Promise<void>; stop(): void; toggle(on?: boolean): boolean }\ndeclare global { interface HTMLElementTagNameMap { 'ani-icon': AniconElement } }\n`);
 
 write(join(dist, 'manifest.json'), JSON.stringify({ version: pkg.version, categories: [...data.categories, { name: 'brands', title: 'Brands' }, { name: 'toggles', title: 'Toggles' }], icons: manifest }));
 

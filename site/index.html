@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Animated SVG Icons — 2,300+ free animated icons for React &amp; the web</title>
-  <meta name="description" content="Free, open-source animated SVG icons: 2,300+ icons with hover, click and toggle micro-animations, plus brand logos. Pure SVG + CSS. React, web component, vanilla JS and copy-paste SVG. MIT.">
-  <meta name="keywords" content="animated icons, animated svg icons, free animated icons, animated icons react, animated icons for website, animated icon library, micro animations, hover icons">
-  <meta property="og:title" content="Animated SVG Icons — free animated icons for React & the web">
+  <title>Anicon — 2,300+ free animated SVG icons for React &amp; the web</title>
+  <meta name="description" content="Anicon is a free, open-source animated SVG icon library: 2,300+ icons with hover, click and toggle micro-animations, plus brand logos. Pure SVG + CSS. React, web component, vanilla JS and copy-paste SVG. MIT.">
+  <meta name="keywords" content="anicon, animated icons, animated svg icons, free animated icons, animated icons react, animated icons for website, animated icon library, micro animations, hover icons">
+  <meta property="og:title" content="Anicon — free animated SVG icons for React & the web">
   <meta property="og:description" content="2,300+ animated SVG icons with hover, click and toggle micro-animations. Pure SVG + CSS. MIT.">
   <meta property="og:type" content="website">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ff4d2e' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 2 3 14h9l-1 8 10-12h-9l1-8z'/%3E%3C/svg%3E">
@@ -17,11 +17,11 @@
     <div class="wrap top-row">
       <a class="brand ani-trigger" href="./">
         <span class="brand-mark" data-icon="zap" data-trigger="hover"></span>
-        <span>Animated SVG Icons</span>
+        <span>Anicon</span>
       </a>
       <nav class="top-links">
         <a href="#usage">Usage</a>
-        <a class="ani-trigger" href="https://github.com/ShivaRajBadu/animated-svg-icons" rel="noopener"><span data-icon="brand-github"></span>GitHub</a>
+        <a class="ani-trigger" href="https://github.com/ShivaRajBadu/anicon" rel="noopener"><span data-icon="brand-github"></span>GitHub</a>
       </nav>
     </div>
   </header>
@@ -65,12 +65,12 @@
       <div class="usage-grid">
         <article>
           <h3>Install</h3>
-<pre><code>npm i animated-svg-icons</code></pre>
+<pre><code>npm i anicon</code></pre>
           <p>Zero runtime dependencies. Every icon is its own module, so you ship only what you import.</p>
         </article>
         <article>
           <h3>React</h3>
-<pre><code>import { Bell, MenuToggle } from 'animated-svg-icons/react';
+<pre><code>import { Bell, MenuToggle } from 'anicon/react';
 
 &lt;Bell size={24} /&gt;               // hover + click
 &lt;Bell trigger="loop" /&gt;         // always moving
@@ -81,7 +81,7 @@
         </article>
         <article>
           <h3>Vanilla JS</h3>
-<pre><code>import { createElement, Bell } from 'animated-svg-icons';
+<pre><code>import { createElement, Bell } from 'anicon';
 
 document.body.append(
   createElement(Bell, { size: 32, trigger: 'click' })
@@ -90,10 +90,10 @@ document.body.append(
         <article>
           <h3>Web component (no build)</h3>
 <pre><code>&lt;script type="module"
-  src="https://cdn.jsdelivr.net/npm/animated-svg-icons@1/dist/element.js"&gt;&lt;/script&gt;
+  src="https://cdn.jsdelivr.net/npm/anicon@1/dist/element.js"&gt;&lt;/script&gt;
 
-&lt;animated-icon name="bell"&gt;&lt;/animated-icon&gt;
-&lt;animated-icon name="menu-toggle"&gt;&lt;/animated-icon&gt;</code></pre>
+&lt;ani-icon name="bell"&gt;&lt;/ani-icon&gt;
+&lt;ani-icon name="menu-toggle"&gt;&lt;/ani-icon&gt;</code></pre>
         </article>
         <article>
           <h3>Plain SVG</h3>
@@ -129,7 +129,7 @@ document.body.append(
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <footer class="wrap foot">
-    <p>Animated SVG Icons · MIT. Icon artwork used under its open-source licenses, see <a href="https://github.com/ShivaRajBadu/animated-svg-icons/blob/main/licenses/ARTWORK.txt">artwork licenses</a>. Brand logos are trademarks of their owners.</p>
+    <p>Anicon · MIT. Icon artwork used under its open-source licenses, see <a href="https://github.com/ShivaRajBadu/anicon/blob/main/licenses/ARTWORK.txt">artwork licenses</a>. Brand logos are trademarks of their owners.</p>
   </footer>
 
   <script type="module" src="app.js"></script>

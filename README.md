@@ -1,18 +1,18 @@
 <div align="center">
 
-# Animated SVG Icons
+# Anicon
 
 **2,306 free animated SVG icons for React and the web, with hover, click and toggle micro-animations.**<br>
 Pure SVG + CSS. No animation library. About 1 kB per icon.
 
-[**Browse all icons →**](https://shivarajbadu.github.io/animated-svg-icons/)
+[**Browse all icons →**](https://shivarajbadu.github.io/anicon/)
 
-[![npm version](https://img.shields.io/npm/v/animated-svg-icons?color=ff4d2e)](https://www.npmjs.com/package/animated-svg-icons)
-[![npm downloads](https://img.shields.io/npm/dm/animated-svg-icons)](https://www.npmjs.com/package/animated-svg-icons)
+[![npm version](https://img.shields.io/npm/v/anicon?color=ff4d2e)](https://www.npmjs.com/package/anicon)
+[![npm downloads](https://img.shields.io/npm/dm/anicon)](https://www.npmjs.com/package/anicon)
 [![MIT license](https://img.shields.io/badge/license-MIT-black)](LICENSE)
-[![2,306 icons](https://img.shields.io/badge/icons-2%2C306-ff4d2e)](https://shivarajbadu.github.io/animated-svg-icons/)
+[![2,306 icons](https://img.shields.io/badge/icons-2%2C306-ff4d2e)](https://shivarajbadu.github.io/anicon/)
 [![zero dependencies](https://img.shields.io/badge/dependencies-0-black)](package.json)
-[![verified in Chromium](https://github.com/ShivaRajBadu/animated-svg-icons/actions/workflows/verify.yml/badge.svg)](https://github.com/ShivaRajBadu/animated-svg-icons/actions/workflows/verify.yml)
+[![verified in Chromium](https://github.com/ShivaRajBadu/anicon/actions/workflows/verify.yml/badge.svg)](https://github.com/ShivaRajBadu/anicon/actions/workflows/verify.yml)
 
 <img src="assets/preview.gif" alt="Animated icons: a bell rings, a menu turns into a close button, a trash lid lifts, Wi-Fi waves fill in, a heart fills, clock hands sweep and chart bars grow" width="760">
 
@@ -36,30 +36,30 @@ Pure SVG + CSS. No animation library. About 1 kB per icon.
 ## Install
 
 ```bash
-npm i animated-svg-icons
-# or: pnpm add animated-svg-icons · yarn add animated-svg-icons · bun add animated-svg-icons
+npm i anicon
+# or: pnpm add anicon · yarn add anicon · bun add anicon
 ```
 
 Zero runtime dependencies and TypeScript types included. Every icon is its own ES module, so bundlers ship only the icons you import (one React icon plus the shared runtime is about 13 kB minified, before gzip). React is an optional peer dependency.
 
 | Import | What you get |
 | --- | --- |
-| `animated-svg-icons/react` | React components (`Bell`, `MenuToggle`, `BrandGithub` …) |
-| `animated-svg-icons/react/icons/bell` | one React component as a default export |
-| `animated-svg-icons` | icon data + vanilla renderer (`createElement`, `toSvg`, `createIcons`) |
-| `animated-svg-icons/icons/bell` | one icon's data as a default export |
-| `animated-svg-icons/element` | the `<animated-icon>` web component |
-| `animated-svg-icons/all` | `{ icons }` map of every icon by name (large; for CDN or dynamic use) |
-| `animated-svg-icons/css` | the shared stylesheet, if you'd rather link it than inject it |
-| `animated-svg-icons/svg/bell.svg` | the standalone animated SVG file |
-| `animated-svg-icons/manifest.json` | names, categories, tags, aliases and motion of every icon |
+| `anicon/react` | React components (`Bell`, `MenuToggle`, `BrandGithub` …) |
+| `anicon/react/icons/bell` | one React component as a default export |
+| `anicon` | icon data + vanilla renderer (`createElement`, `toSvg`, `createIcons`) |
+| `anicon/icons/bell` | one icon's data as a default export |
+| `anicon/element` | the `<ani-icon>` web component |
+| `anicon/all` | `{ icons }` map of every icon by name (large; for CDN or dynamic use) |
+| `anicon/css` | the shared stylesheet, if you'd rather link it than inject it |
+| `anicon/svg/bell.svg` | the standalone animated SVG file |
+| `anicon/manifest.json` | names, categories, tags, aliases and motion of every icon |
 
 The package is ESM-only and works with Vite, Next.js, Remix, Astro, webpack 5, esbuild, Bun and Node 18+.
 
 ## React
 
 ```jsx
-import { Bell, Trash, Loader } from 'animated-svg-icons/react';
+import { Bell, Trash, Loader } from 'anicon/react';
 
 export function Toolbar() {
   return (
@@ -81,7 +81,7 @@ In Next.js, add the package to `optimizePackageImports` so development builds on
 
 ```js
 // next.config.js
-export default { experimental: { optimizePackageImports: ['animated-svg-icons'] } };
+export default { experimental: { optimizePackageImports: ['anicon'] } };
 ```
 
 ## Toggle icons
@@ -102,7 +102,7 @@ Toggle icons switch between two states with a smooth morph. They are useful for 
 
 ```jsx
 import { useState } from 'react';
-import { MenuToggle, HeartToggle } from 'animated-svg-icons/react';
+import { MenuToggle, HeartToggle } from 'anicon/react';
 
 function Nav() {
   const [open, setOpen] = useState(false);
@@ -125,7 +125,7 @@ There are 89 animated brand logos, all named `brand-*`. They cover social, messa
 > X/Twitter · Facebook · Instagram · YouTube · TikTok · Threads · Bluesky · Reddit · Pinterest · Discord · WhatsApp · Telegram · GitHub · GitLab · Figma · Notion · Vercel · React · Next.js · Vue · Svelte · Tailwind · TypeScript · Python · Docker · Stripe · PayPal · Shopify · Spotify · Google · Apple · Chrome · Anthropic · Claude and more.
 
 ```jsx
-import { BrandGithub, BrandX, BrandYoutube } from 'animated-svg-icons/react';
+import { BrandGithub, BrandX, BrandYoutube } from 'anicon/react';
 
 <BrandGithub color="#181717" />
 ```
@@ -133,7 +133,7 @@ import { BrandGithub, BrandX, BrandYoutube } from 'animated-svg-icons/react';
 ## Vanilla JS
 
 ```js
-import { createElement, toSvg, Bell, MenuToggle } from 'animated-svg-icons';
+import { createElement, toSvg, Bell, MenuToggle } from 'anicon';
 
 document.body.append(createElement(Bell, { size: 32 }));
 document.body.append(createElement(MenuToggle, { state: 'off' }));
@@ -144,12 +144,12 @@ const markup = toSvg(Bell, { standalone: true }); // SVG string with its CSS emb
 To replace placeholders on a page:
 
 ```html
-<i data-animated-icon="bell"></i>
-<i data-animated-icon="refresh-cw" data-trigger="loop"></i>
+<i data-anicon="bell"></i>
+<i data-anicon="refresh-cw" data-trigger="loop"></i>
 
 <script type="module">
-  import { createIcons } from 'animated-svg-icons';
-  import { icons } from 'animated-svg-icons/all';
+  import { createIcons } from 'anicon';
+  import { icons } from 'anicon/all';
   createIcons({ icons });
 </script>
 ```
@@ -157,16 +157,16 @@ To replace placeholders on a page:
 ## Web component (no build step)
 
 ```html
-<script type="module" src="https://cdn.jsdelivr.net/npm/animated-svg-icons@1/dist/element.js"></script>
+<script type="module" src="https://cdn.jsdelivr.net/npm/anicon@1/dist/element.js"></script>
 
-<animated-icon name="bell"></animated-icon>
-<animated-icon name="loader" trigger="loop" size="32" stroke-width="1.5"></animated-icon>
-<animated-icon name="menu-toggle" state="off"></animated-icon>
+<ani-icon name="bell"></ani-icon>
+<ani-icon name="loader" trigger="loop" size="32" stroke-width="1.5"></ani-icon>
+<ani-icon name="menu-toggle" state="off"></ani-icon>
 ```
 
 On a toggle, the element's `state` attribute follows clicks. You can also call `el.play()` and `el.toggle()`.
 
-With a bundler, `import 'animated-svg-icons/element';` registers the same element. It loads every icon so any `name` works; for a small bundle, prefer the React or vanilla imports.
+With a bundler, `import 'anicon/element';` registers the same element. It loads every icon so any `name` works; for a small bundle, prefer the React or vanilla imports.
 
 ## Plain SVG
 
@@ -239,7 +239,7 @@ Yes. The library is MIT licensed, and the icon artwork comes under permissive op
 No. The animations are CSS keyframes inside the SVG, and the optional JavaScript only adds click replay and toggling.
 
 **Does it work with Next.js, Vite, Astro, Vue or Svelte?**<br>
-Yes. Use the React components in React frameworks. Anywhere else, use the `<animated-icon>` web component, the vanilla `createElement`, or pasted SVG.
+Yes. Use the React components in React frameworks. Anywhere else, use the `<ani-icon>` web component, the vanilla `createElement`, or pasted SVG.
 
 **Can I use them in Figma or PowerPoint?**<br>
 The SVGs import as static icons. Animation needs a browser.

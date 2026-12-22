@@ -1,9 +1,9 @@
-// animated-svg-icons runtime: render animated icons as SVG strings or DOM nodes,
+// anicon runtime: render animated icons as SVG strings or DOM nodes,
 // inject the shared stylesheet, replay animations on click and switch toggle icons.
 // Works in browsers and in Node (string rendering only).
 
 const CSS = '__ANI_CSS__';
-const STYLE_ID = 'animated-svg-icons-styles';
+const STYLE_ID = 'anicon-styles';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 export const defaultAttributes = {
@@ -150,10 +150,10 @@ const toPascal = (s) => s.replace(/(^|-)([a-z0-9])/g, (_, __, c) => c.toUpperCas
 export const componentName = toPascal;
 
 /**
- * Replace placeholders like <i data-animated-icon="bell" data-trigger="loop"></i>
+ * Replace placeholders like <i data-anicon="bell" data-trigger="loop"></i>
  * with animated SVGs. `icons` maps names (kebab or Pascal case) to icon data.
  */
-export function createIcons({ icons, root = typeof document !== 'undefined' ? document : null, attr = 'data-animated-icon', ...opts } = {}) {
+export function createIcons({ icons, root = typeof document !== 'undefined' ? document : null, attr = 'data-anicon', ...opts } = {}) {
   if (!root || !icons) throw new Error('createIcons needs { icons } in a browser');
   const lookup = (n) => icons[n] || icons[toPascal(n)];
   for (const el of root.querySelectorAll(`[${attr}]`)) {

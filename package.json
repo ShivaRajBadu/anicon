@@ -1,8 +1,9 @@
 {
-  "name": "animated-svg-icons",
+  "name": "anicon",
   "version": "1.0.0",
   "description": "2,300+ free animated SVG icons with hover, click and toggle micro-animations, plus brand logos. Pure SVG + CSS. React, vanilla JS and web component.",
   "keywords": [
+    "anicon",
     "animated-icons",
     "animated-svg-icons",
     "svg-icons",
@@ -18,12 +19,12 @@
     "css-animation",
     "icon-library"
   ],
-  "homepage": "https://shivarajbadu.github.io/animated-svg-icons/",
+  "homepage": "https://shivarajbadu.github.io/anicon/",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ShivaRajBadu/animated-svg-icons.git"
+    "url": "git+https://github.com/ShivaRajBadu/anicon.git"
   },
-  "bugs": "https://github.com/ShivaRajBadu/animated-svg-icons/issues",
+  "bugs": "https://github.com/ShivaRajBadu/anicon/issues",
   "license": "MIT",
   "author": "Shiva Raj Badu",
   "type": "module",
@@ -59,8 +60,8 @@
       "types": "./dist/runtime.d.ts",
       "default": "./dist/runtime.js"
     },
-    "./css": "./dist/animated-icons.css",
-    "./animated-icons.css": "./dist/animated-icons.css",
+    "./css": "./dist/anicon.css",
+    "./anicon.css": "./dist/anicon.css",
     "./svg/*": "./icons/*",
     "./manifest.json": "./dist/manifest.json",
     "./package.json": "./package.json"

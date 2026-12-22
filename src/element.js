@@ -1,12 +1,12 @@
-// <animated-icon name="bell" trigger="hover|click|loop|none" size="24" stroke-width="2" color="..."></animated-icon>
-// Toggle icons: <animated-icon name="menu-toggle" state="on"></animated-icon>; clicking flips
+// <ani-icon name="bell" trigger="hover|click|loop|none" size="24" stroke-width="2" color="..."></ani-icon>
+// Toggle icons: <ani-icon name="menu-toggle" state="on"></ani-icon>; clicking flips
 // `state` and fires a bubbling `ani-toggle` event with `detail.on`.
 import { icons } from './all.js';
 import { createElement, play, stop, setState } from './runtime.js';
 
 const RENDER_ATTRS = ['name', 'size', 'trigger', 'stroke-width', 'color', 'duration', 'absolute-stroke-width'];
 
-export class AnimatedIconElement extends HTMLElement {
+export class AniconElement extends HTMLElement {
   static get observedAttributes() {
     return [...RENDER_ATTRS, 'state'];
   }
@@ -49,6 +49,6 @@ export class AnimatedIconElement extends HTMLElement {
   }
 }
 
-if (typeof customElements !== 'undefined' && !customElements.get('animated-icon')) {
-  customElements.define('animated-icon', AnimatedIconElement);
+if (typeof customElements !== 'undefined' && !customElements.get('ani-icon')) {
+  customElements.define('ani-icon', AniconElement);
 }

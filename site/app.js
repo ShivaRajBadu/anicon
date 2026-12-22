@@ -147,9 +147,9 @@ const snippets = {
     return icons[name].toggle ? svg.replace('<svg ', `<svg onclick="this.dataset.state=this.dataset.state==='on'?'off':'on'" `) : svg;
   },
   react: (name) => icons[name].toggle
-    ? `import { useState } from 'react';\nimport { ${pascal(name)} } from 'animated-svg-icons/react';\n\nconst [on, setOn] = useState(false);\n<${pascal(name)} on={on} onToggle={setOn} />`
-    : `import { ${pascal(name)} } from 'animated-svg-icons/react';\n\n<${pascal(name)} size={24}${state.trigger !== 'hover' ? ` trigger="${state.trigger}"` : ''} />`,
-  html: (name) => `<script type="module" src="https://cdn.jsdelivr.net/npm/animated-svg-icons@1/dist/element.js"></script>\n\n<animated-icon name="${name}"${state.trigger !== 'hover' && !icons[name].toggle ? ` trigger="${state.trigger}"` : ''}></animated-icon>`,
+    ? `import { useState } from 'react';\nimport { ${pascal(name)} } from 'anicon/react';\n\nconst [on, setOn] = useState(false);\n<${pascal(name)} on={on} onToggle={setOn} />`
+    : `import { ${pascal(name)} } from 'anicon/react';\n\n<${pascal(name)} size={24}${state.trigger !== 'hover' ? ` trigger="${state.trigger}"` : ''} />`,
+  html: (name) => `<script type="module" src="https://cdn.jsdelivr.net/npm/anicon@1/dist/element.js"></script>\n\n<ani-icon name="${name}"${state.trigger !== 'hover' && !icons[name].toggle ? ` trigger="${state.trigger}"` : ''}></ani-icon>`,
 };
 let codeKind = 'react';
 

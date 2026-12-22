@@ -3,7 +3,7 @@
 //   1. rest:   the animated SVG at rest is pixel-identical to the original static icon
 //   2. end:    after the animation finishes, the icon is back at its resting pose
 //   3. motion: mid-animation frames visibly differ from rest (every icon really moves)
-//   4. runtime: React SSR + vanilla createElement + <animated-icon> produce the same markup
+//   4. runtime: React SSR + vanilla createElement + <ani-icon> produce the same markup
 // Usage: node tests/verify.mjs   (exit code 1 on any failure)
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -237,7 +237,7 @@ try {
     svg.addEventListener('ani-toggle', (e) => seen.push(e.detail.on));
     svg.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     svg.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    const el = document.createElement('animated-icon');
+    const el = document.createElement('ani-icon');
     el.setAttribute('name', 'play-toggle');
     document.body.append(el);
     el.firstElementChild.dispatchEvent(new MouseEvent('click', { bubbles: true }));
@@ -255,7 +255,7 @@ try {
     for (const name of ['bell', 'trash', 'trash-2', 'circle-check', 'loader', 'brand-github', 'menu-toggle']) {
       const fromString = new DOMParser().parseFromString(rt.toSvg(icons[name]), 'image/svg+xml').documentElement;
       const fromDom = rt.createElement(icons[name]);
-      const el = document.createElement('animated-icon');
+      const el = document.createElement('ani-icon');
       el.setAttribute('name', name);
       document.body.append(el);
       const fromWc = el.firstElementChild;

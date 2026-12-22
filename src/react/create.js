@@ -35,7 +35,7 @@ const renderNode = ([tag, attrs, children], i) => h(tag, toProps(attrs, i), chil
  * Toggle icons also take `on` (controlled), `defaultOn` and `onToggle(on)`.
  */
 export function createReactIcon(icon, displayName) {
-  const Component = React.forwardRef(function AnimatedIcon(
+  const Component = React.forwardRef(function Anicon(
     { size, color, strokeWidth, absoluteStrokeWidth, trigger, duration, className, onClick, style, children, on, defaultOn = false, onToggle, ...rest },
     ref,
   ) {

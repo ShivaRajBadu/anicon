@@ -1,4 +1,4 @@
-Licenses for the icon artwork bundled with animated-svg-icons
+Licenses for the icon artwork bundled with anicon
 =============================================================
 
 The animations, runtime, tooling and site are MIT licensed (see ../LICENSE).
