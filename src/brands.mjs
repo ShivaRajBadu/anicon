@@ -1,5 +1,6 @@
-// Brand logos (from Simple Icons, CC0) and the motion each one plays.
-// slug: Simple Icons slug · name: our icon name (always prefixed "brand-")
+// Brand logos and the motion each one plays.
+// slug: the logo's id in the package the logos are read from (see scripts/sync-brands.mjs)
+// name: our icon name (always prefixed "brand-")
 export const BRANDS = [
   // social
   ['x', 'x', 'spin-pop', { deg: '360deg' }, ['twitter']],

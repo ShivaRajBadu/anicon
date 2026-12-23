@@ -99,7 +99,6 @@
     "pngjs": "^7.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "simple-icons": "^16.41.0",
     "svg-path-bbox": "^2.1.0",
     "svgpath": "^2.7.2"
   },

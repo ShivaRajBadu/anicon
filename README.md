@@ -320,7 +320,7 @@ npm test                 # React SSR + headless Chromium checks (npx playwright 
 npm run test:package     # pack the tarball, install it in a fresh project, check imports, types and tree-shaking
 npm run filmstrip -- out.png bell trash lock   # frame-by-frame PNG of chosen icons
 node tests/preview.mjs   # regenerate assets/preview.gif (needs ffmpeg)
-npm run sync:brands      # refresh brand logos
+npm run sync:brands -- <package>   # refresh the brand logos (npm install --no-save <package> first)
 npm run sync -- <git-url> <tag> [--set <n>] [--icons <dir>]   # refresh the outline artwork snapshot
 ```
 

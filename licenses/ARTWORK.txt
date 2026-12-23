@@ -91,6 +91,6 @@ SOFTWARE.
 
 5. Brand logos
 
-Brand icon paths come from Simple Icons and are dedicated to the public
-domain (CC0 1.0). Brand names and logos are trademarks of their respective
-owners; follow each owner's brand guidelines.
+The brand icon paths are dedicated to the public domain (CC0 1.0). Brand
+names and logos are trademarks of their respective owners; follow each
+owner's brand guidelines.

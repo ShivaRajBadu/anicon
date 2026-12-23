@@ -16,7 +16,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { RESERVED, addArtworkNotices, setFile } from '../src/artwork.mjs';
+import { RESERVED, addArtworkNotices, setFile, toDataJson } from '../src/artwork.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -197,9 +197,7 @@ const notices = readFileSync(join(work, licenseFile), 'utf8').split(/^-{3,}\s*$/
 }).filter(Boolean);
 
 mkdirSync(dirname(setFile(root, set)), { recursive: true });
-// Plain ASCII, so the file reads the same in any editor and diff.
-const ascii = (json) => json.replace(/[\u0080-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
-writeFileSync(setFile(root, set), ascii(JSON.stringify({ categories, icons })));
+writeFileSync(setFile(root, set), toDataJson({ categories, icons }));
 const total = addArtworkNotices(root, notices);
 
 console.log(`Set ${set}: synced ${Object.keys(icons).length} icons, ${categories.length} categories, ${notices.length} license ${notices.length === 1 ? 'notice' : 'notices'} (${total} in licenses/ARTWORK.txt)`);

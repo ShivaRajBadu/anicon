@@ -8,6 +8,9 @@ import { sameDrawing, sketch } from './shape.mjs';
 /** Where set number `n` is stored (1 is the first set). */
 export const setFile = (root, n) => join(root, 'data', n === 1 ? 'icons.json' : `icons.${n}.json`);
 
+/** How the files in data/ are written: plain ASCII, so they read the same in any editor and diff. */
+export const toDataJson = (value) => JSON.stringify(value).replace(/[\u0080-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+
 /** Every icon set in data/, in order: { n, categories, icons }. */
 export function loadSets(root) {
   const added = readdirSync(join(root, 'data'))
@@ -149,9 +152,9 @@ accompany every copy.
 ${sections.join('\n')}
 ${notices.length + 1}. ${BRANDS}
 
-Brand icon paths come from Simple Icons and are dedicated to the public
-domain (CC0 1.0). Brand names and logos are trademarks of their respective
-owners; follow each owner's brand guidelines.
+The brand icon paths are dedicated to the public domain (CC0 1.0). Brand
+names and logos are trademarks of their respective owners; follow each
+owner's brand guidelines.
 `);
   return notices.length;
 }
