@@ -3,15 +3,21 @@
 // Each icon is analysed in three passes:
 //   1. Composite icons (file-plus, bell-off, circle-check …) are split into the base
 //      icon and the small "accent" badge that was added to it, using the icon set's own
-//      `$extends` metadata or a shared name prefix plus element-level diffing.
+//      `$extends` metadata or a shared name prefix plus element-level diffing. The base
+//      keeps its motion even where its outline was cut to make room for the badge, and
+//      neither runs into the other (see "Room").
 //   2. Name semantics: ~150 word rules (bell → ring, trash → lid lifts, wifi →
 //      signal waves, clock → hands sweep, arrows → nudge in their direction …) that
 //      pick parts of the icon by geometry (lids, hands, bars, waves, knobs).
 //   3. Structural/category fallbacks: container + inner content, charts, text lines,
 //      and a per-category motion so that every one of the icons gets a motion.
 //
-// The result is a list of disjoint parts: { els, anim, each, vars }.
-import { describe, union } from './geometry.mjs';
+// The result is a list of disjoint parts: { els, anim, each, vars }, and for a few icons
+// accents (`fx`): short lines around the artwork that show only while it plays.
+import { along, apart, describe, near, trace, union } from './geometry.mjs';
+import { originPx } from './compile.mjs';
+import { PRESETS } from './presets.mjs';
+import { place, poses } from './reach.mjs';
 
 const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0], top: [0, -1], bottom: [0, 1] };
 const CONTAINERS = new Set(['circle', 'square', 'octagon', 'hexagon', 'diamond', 'triangle', 'badge', 'shield', 'pentagon', 'squircle', 'rectangle', 'cloud', 'message', 'file', 'folder', 'monitor', 'smartphone', 'tablet', 'calendar', 'book', 'clipboard', 'panel', 'app', 'window', 'tv', 'laptop', 'map', 'database', 'server', 'sticky', 'notebook', 'receipt', 'ticket', 'card', 'wallet', 'house', 'store', 'package', 'box', 'archive', 'globe', 'brain', 'bot', 'user', 'users', 'heart', 'star', 'bookmark', 'tag', 'image', 'camera', 'mail', 'cog', 'clock', 'shopping', 'lock']);
@@ -65,6 +71,30 @@ class Icon {
   /** Diagonal "off" slash (m2 2 20 20). */
   slash(T) {
     return this.sel(T, (e) => e.straight && e.w >= 15 && e.h >= 15);
+  }
+  /** The centre line of an element's stroke, as traced points. */
+  line(i) {
+    this.traces ||= new Map();
+    return this.traces.get(i) || this.traces.set(i, trace(this.data.nodes[i])).get(i);
+  }
+  /**
+   * The pieces the artwork is made of: elements whose strokes touch belong to one piece.
+   * Two 2px strokes touch when their centre lines are within 2 of each other.
+   */
+  pieces(T, reach = 2.25) {
+    const piece = new Map(T.map((i) => [i, i]));
+    const find = (i) => (piece.get(i) === i ? i : find(piece.get(i)));
+    for (let a = 0; a < T.length; a++) {
+      for (let b = a + 1; b < T.length; b++) {
+        const [p, q] = [this.E[T[a]], this.E[T[b]]];
+        if (find(T[a]) === find(T[b])) continue;
+        if (p.x1 - q.x2 > reach || q.x1 - p.x2 > reach || p.y1 - q.y2 > reach || q.y1 - p.y2 > reach) continue;
+        if (near(this.line(T[a]), this.line(T[b]), reach)) piece.set(find(T[b]), find(T[a]));
+      }
+    }
+    const out = new Map();
+    for (const i of T) out.set(find(i), [...(out.get(find(i)) || []), i]);
+    return [...out.values()];
   }
 }
 
@@ -192,6 +222,12 @@ function heads(T, ic) {
   return [each(ic.sortBy(h, (e) => e.cx), 'nudge', { dy: -1, amp: 0.6 })];
 }
 
+/** Is this a check mark that is stored long stroke first? */
+function longStrokeFirst(node) {
+  const p = trace(node, Infinity); // with an endless step, only the corners are left
+  return p.length === 6 && Math.hypot(p[2] - p[0], p[3] - p[1]) > Math.hypot(p[4] - p[2], p[5] - p[3]) * 1.2;
+}
+
 /** Elements to animate when an object sits inside a container (square-pen → pen). */
 function subject(T, ic) {
   if (!CONTAINERS.has(ic.words[0]) || T.length < 2) return T;
@@ -286,7 +322,8 @@ const RULES = [
   }],
   [['cloud', 'cloudy'], cloudWeather],
   [['snowflake'], (T, ic) => [part(T, 'spin', { deg: ic.name === 'snowflake' ? '180deg' : '360deg' })]],
-  [['zap', 'bolt', 'lightning'], whole('flash')],
+  // `bolt` on its own is the hex bolt, which turns. Everywhere else a bolt is lightning.
+  [['zap', 'bolt', 'lightning'], (T, ic) => [part(T, ic.name === 'bolt' ? 'spin' : 'flash')]],
   [['flame', 'fire', 'candle', 'flame-kindling'], whole('flicker')],
   [['droplet', 'droplets', 'drop'], (T, ic) => (T.length > 1 ? [each(ic.sortBy(T, (e) => e.cx), 'fall')] : [part(T, 'jelly')])],
   [['wind', 'waves', 'tornado', 'rainbow'], (T, ic) => [each(ic.sortBy(T, (e) => e.cy), 'draw')]],
@@ -341,7 +378,10 @@ const RULES = [
   }],
   [['check', 'checks', 'tick'], (T, ic) => {
     const s = subject(T, ic);
-    return [each(s, 'draw')];
+    // A hand writes the short stroke of a check first. One that is stored the other way
+    // round is drawn from its end.
+    const back = s.filter((i) => longStrokeFirst(ic.data.nodes[i]));
+    return [each(ic.rest(s, back), 'draw'), each(back, 'draw', { from: -1 })];
   }],
   [['x', 'cross', 'close', 'xmark'], (T, ic) => [each(subject(T, ic), 'draw')]],
   [['plus'], (T, ic) => {
@@ -518,13 +558,27 @@ const RULES = [
     return [part(knob, 'slide', { dx: w.includes('right') ? 1 : -1, dist: '6px' })];
   }],
   [['sliders', 'settings', 'equalizer', 'adjustments'], (T, ic) => {
-    const knobs = ic.sel(T, (e) => (e.straight && e.w + e.h <= 4.5) || e.round);
-    if (!knobs.length) return null;
-    return knobs.map((i, n) => {
-      const e = ic.E[i];
-      const horizontalTrack = e.h > e.w || e.round;
-      return part([i], 'nudge', horizontalTrack ? { dx: n % 2 ? -1 : 1, amp: 0.8 } : { dy: n % 2 ? -1 : 1, amp: 0.8 });
+    // A knob, round or square, sits on its track: the straight strokes in line with its
+    // centre. The track ends at the knob, so the two slide together, or the knob would
+    // leave a gap behind and run over the track ahead.
+    const tracks = new Set();
+    const sliders = ic.sel(T, (e) => e.round || (e.box && Math.max(e.w, e.h) <= 6.5)).map((i) => {
+      const k = ic.E[i];
+      // A track may be drawn in pieces, or as one stroke with a gap: all that counts is
+      // that it is a thin line through the knob's centre.
+      const free = (e) => !tracks.has(e.i) && e.i !== i;
+      const upright = ic.sel(T, (e) => free(e) && e.w < 0.5 && e.h >= 0.5 && Math.abs(e.cx - k.cx) < 0.6);
+      const level = ic.sel(T, (e) => free(e) && e.h < 0.5 && e.w >= 0.5 && Math.abs(e.cy - k.cy) < 0.6);
+      const s = upright.length > level.length ? { els: [i, ...upright], along: 'dy' } : { els: [i, ...level], along: 'dx' };
+      for (const el of s.els) tracks.add(el);
+      return s;
     });
+    // A short stroke across a track is a knob too, and slides along the track it crosses.
+    const ticks = ic.sel(T, (e) => e.straight && e.w + e.h <= 4.5 && !tracks.has(e.i))
+      .map((i) => ({ els: [i], along: ic.E[i].h > ic.E[i].w ? 'dx' : 'dy' }));
+    const knobs = [...sliders, ...ticks];
+    if (!knobs.length) return null;
+    return knobs.map((k, n) => part(k.els, 'nudge', { [k.along]: n % 2 ? -1 : 1, amp: k.els.length > 1 ? 0.6 : 0.8 }));
   }],
   [['grid', 'layout', 'columns', 'panel', 'panels', 'table', 'app', 'blocks', 'boxes', 'squares', 'layout-grid', 'gallery-vertical', 'dashboard', 'component', 'border'], (T, ic) => {
     const c = ic.container(T);
@@ -696,16 +750,242 @@ function categories(ic) {
   return [];
 }
 
-/** Reuse the base icon's own motion for the elements the composite shares with it. */
+/**
+ * Is this stroke what is left of a base stroke that was cut? Then nearly all of it runs
+ * along the stroke that is gone. A badge often sits where the outline was, so a badge
+ * stroke can share a good half of its length with it; what is left of a cut never
+ * shares less than four fifths.
+ */
+const leftover = (stroke, gone) => along(stroke, gone, 0.45) >= 0.8;
+
+/**
+ * Reuse the base icon's own motion for what the composite kept of it. A stroke that was
+ * cut or redrawn to make room for the badge still moves with the part it belonged to,
+ * about the pivot that part had, so the base stays whole: a flag with a badge waves
+ * like a flag.
+ */
 function baseMotion(ic, base, rest) {
   const b = analyze(base, ic.all[base], ic.all);
-  const baseE = describe(ic.all[base].nodes);
+  if (b.source === 'category') return semantic([base.split('-')[0]], rest, ic);
+  const baseNodes = ic.all[base].nodes;
+  const baseE = describe(baseNodes);
   const byKey = new Map(rest.map((i) => [ic.E[i].key, i]));
-  const mapped = b.source === 'category' ? [] : b.parts
-    .map((p) => ({ ...p, els: p.els.map((j) => byKey.get(baseE[j].key)).filter((i) => i !== undefined) }))
-    .filter((p) => p.els.length);
+  const gone = baseE.map((e) => e.i).filter((j) => !byKey.has(baseE[j].key));
+  const keep = (p) => ({ ...p, els: p.els.map((j) => byKey.get(baseE[j].key)).filter((i) => i !== undefined) });
+  // The base is intact: every part moves as it did.
+  if (!gone.length) return { parts: b.parts.map(keep) };
+
+  // A part that has lost or changed an element keeps the pivot it had in the base.
+  const pinned = (p) => (p.each || p.vars.tb === 'view-box' ? p.vars
+    : { ...p.vars, tb: 'view-box', o: originPx(p.vars.o || PRESETS[p.anim].origin, union(p.els.map((j) => baseE[j]))) });
+  // A turn that stops short of a full one ends on a pose that looks like rest only while
+  // the shape is whole: a square turned a quarter is a square, a cut square is not. So a
+  // changed shape swells in place.
+  const short = (p) => (p.anim === 'spin' || p.anim === 'spin-pop') && parseFloat(p.vars.deg ?? (p.anim === 'spin' ? 360 : 90)) % 360 !== 0;
+  const moved = (p, els) => (short(p) ? part(els, 'pop', { amp: 0.5 }) : { ...p, els, vars: pinned(p) });
+
+  // The base moved as one block: so does everything the composite kept or redrew of it.
+  // That holds while the base is still in there: most of what is drawn beside the badge
+  // runs along it. A goal that has "football" in its name is not a football.
+  const blocks = [...new Set(b.parts.map((p) => p.block || p))];
+  if (blocks.length === 1 && !blocks[0].each && blocks[0].els.length === baseE.length) {
+    const drawn = rest.flatMap((i) => ic.line(i));
+    if (along(drawn, baseNodes.flatMap((node) => trace(node)), 0.45) >= 0.5) return { parts: [moved(blocks[0], rest)] };
+  }
+
+  // Otherwise what is left of a cut stroke joins the part that stroke was in.
+  const lines = new Map(gone.map((j) => [j, trace(baseNodes[j])]));
+  const cut = gone.flatMap((j) => lines.get(j));
+  const known = new Set(baseE.map((e) => e.key));
+  const leftOf = new Map(gone.map((j) => [j, []]));
+  let redrawn = false;
+  for (const i of rest) {
+    if (known.has(ic.E[i].key)) continue;
+    const own = ic.line(i);
+    // What is left of a cut stroke is that stroke; so is a stroke the base had cut and
+    // this icon has whole again (a calendar with its corner back).
+    const was = leftover(own, cut)
+      ? gone.reduce((best, j) => (along(own, lines.get(j), 0.45) > along(own, lines.get(best), 0.45) ? j : best))
+      : gone.find((j) => along(lines.get(j), own, 0.45) >= 0.8);
+    if (was === undefined) redrawn = true;
+    else leftOf.get(was).push(i);
+  }
+  // A base that was redrawn, not just cut: its rule looks at the strokes that are there now.
+  const again = redrawn && semantic(base.split('-').filter((w) => !/^\d+$/.test(w)), rest, ic);
+  if (again) return again;
+  const mapped = b.parts
+    .map((p) => (p.els.some((j) => leftOf.has(j))
+      ? moved(p, p.els.flatMap((j) => leftOf.get(j) || [byKey.get(baseE[j].key)]))
+      : keep(p)))
+    .filter((p) => p && p.els.length);
   if (mapped.length) return { parts: mapped };
   return semantic([base.split('-')[0]], rest, ic);
+}
+
+// ---------------------------------------------------------------------------
+// Room: a base and its badge stand close together, and neither runs into the other.
+// Where a part passes is read from the keyframes of its preset (src/reach.mjs).
+// ---------------------------------------------------------------------------
+
+/** The bodies of a part, each a set of strokes that moves as one about a pivot: [points, ox, oy]. */
+const bodies = (p, ic) => (p.each ? p.els.map((i) => [i]) : [p.els]).map((els) => {
+  const pivot = p.vars.tb === 'view-box' ? p.vars.o : originPx(p.vars.o || PRESETS[p.anim].origin, ic.box(els));
+  return [els.flatMap((i) => ic.line(i)), ...pivot.split(' ').map(parseFloat)];
+});
+
+/** Everywhere the strokes `els` are while `parts` play: where they rest and every pose on the way, as points half a pixel apart. */
+function sweep(parts, els, ic) {
+  const seen = new Set();
+  const out = [];
+  const add = (points) => {
+    for (let k = 0; k < points.length; k += 2) {
+      const cell = Math.round(points[k] * 2) * 1000 + Math.round(points[k + 1] * 2);
+      if (!seen.has(cell)) out.push(points[k], points[k + 1]);
+      seen.add(cell);
+    }
+  };
+  add(els.flatMap((i) => ic.line(i)));
+  for (const p of parts) {
+    for (const [own, ox, oy] of bodies(p, ic)) for (const pose of poses(p.anim, p.vars)) add(place(own, pose, ox, oy));
+  }
+  return out;
+}
+
+/**
+ * The course of a part: whether it runs into the points `theirs` while it plays, and how
+ * far it travels (the furthest any point of it gets from where it rests). Two 2px strokes
+ * touch when their centre lines are 2 apart. A part may come up to touching (to 1.75:
+ * strokes drawn on the grid often pass at exactly 2), and half a pixel closer than it
+ * stands at rest when it stands that close already: a graze is not seen, a stroke
+ * passing through another is.
+ */
+function course(p, theirs, ic) {
+  let [hit, reach] = [false, 0];
+  for (const [own, ox, oy] of bodies(p, ic)) {
+    const limit = Math.min(1.75, apart(own, theirs) - 0.5); // none when the two cross at rest
+    for (const pose of poses(p.anim, p.vars)) {
+      const now = place(own, pose, ox, oy);
+      for (let k = 0; k < own.length; k += 2) reach = Math.max(reach, Math.hypot(now[k] - own[k], now[k + 1] - own[k + 1]));
+      hit ||= limit > 0 && near(now, theirs, limit);
+    }
+  }
+  return { hit, reach };
+}
+
+// Where it has no room to turn, a thing that turns can still rock.
+const TURNS = new Set(['spin', 'spin-pop', 'roll', 'ring', 'swing', 'sway']);
+
+/**
+ * A part that would run into the points `theirs` makes way. It tries, in this order: the
+ * same motion at half the size, a rock (if it turns), the same motion at a quarter, and
+ * a swell in place, which is smaller for a big part so that nothing is pushed out of
+ * its frame. It takes the first that keeps clear and can still be seen.
+ */
+function clear(p, theirs, ic) {
+  if (!theirs.length || !course(p, theirs, ic).hit) return p;
+  const where = p.vars.tb === 'view-box' ? { tb: 'view-box', o: p.vars.o } : { o: p.vars.o || PRESETS[p.anim].origin };
+  const less = (share) => (PRESETS[p.anim].frames.includes('--ani-amp') ? [{ ...p, vars: { ...p.vars, amp: round((p.vars.amp ?? 1) * share) } }] : []);
+  const calm = (anim, amp) => ({ ...p, anim, vars: { ...where, delay: p.vars.delay, amp } });
+  const rock = (amp) => (TURNS.has(p.anim) ? [calm('wiggle', amp)] : []);
+  const small = Math.max(ic.box(p.els).w, ic.box(p.els).h) <= 8;
+  const ways = [...less(0.5), ...rock(2), ...rock(1), ...less(0.25), ...rock(0.5), ...(small ? [calm('pop', 1)] : []), calm('pop', 0.5)]
+    .map((way) => ({ way, ...course(way, theirs, ic) }));
+  return (ways.find((w) => !w.hit && w.reach >= 0.6) || ways.find((w) => !w.hit) || ways[ways.length - 1]).way;
+}
+
+// ---------------------------------------------------------------------------
+// Accents: a few short lines drawn around the artwork that show only while the icon
+// plays. A heart throws sparks when it beats, a truck leaves speed lines, a pin lands
+// with a thud. Each is { tag, attrs, anim, vars }.
+// ---------------------------------------------------------------------------
+
+const line = (x1, y1, x2, y2) => ({ tag: 'path', attrs: { d: `M${round(x1)} ${round(y1)} ${round(x2)} ${round(y2)}` }, anim: 'shoot' });
+const unit = (deg) => [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)];
+
+/** Sparks that fly out from around the box, one per angle (0 is right, -90 is up). */
+const sparks = (box, angles, gap = 4, reach = 2) => angles.map((deg) => {
+  const [ux, uy] = unit(deg);
+  const [x, y] = [box.cx + (box.w / 2 + gap) * ux, box.cy + (box.h / 2 + gap) * uy];
+  return line(x, y, x + reach * ux, y + reach * uy);
+});
+
+/** Lines that shoot away from a point, one per angle. */
+const rays = (x, y, angles, gap = 4, reach = 2) => angles.map((deg) => {
+  const [ux, uy] = unit(deg);
+  return line(x + gap * ux, y + gap * uy, x + (gap + reach) * ux, y + (gap + reach) * uy);
+});
+
+/** Speed lines left behind by something that moves in direction (dx, dy). They start `gap` behind its box. */
+function streaks(box, dx, dy, gap) {
+  const [ux, uy] = [dx / Math.hypot(dx, dy), dy / Math.hypot(dx, dy)];
+  const across = (Math.abs(uy) * box.w + Math.abs(ux) * box.h) / 2; // half the width, seen from behind
+  const edge = (p, u, lo, hi) => (u > 0 ? (p - lo) / u : u < 0 ? (p - hi) / u : Infinity); // how far back the box ends
+  return [[-0.55, 2.5], [0, 3.5], [0.55, 2.5]].map(([side, reach]) => {
+    const [px, py] = [box.cx - side * across * uy, box.cy + side * across * ux];
+    const t = Math.min(edge(px, ux, box.x1 - gap, box.x2 + gap), edge(py, uy, box.y1 - gap, box.y2 + gap));
+    return line(px - t * ux, py - t * uy, px - (t + reach) * ux, py - (t + reach) * uy);
+  });
+}
+
+/** Lines along the ground, either side of where something lands. */
+const thud = (box) => [line(box.cx - 3.5, box.y2, box.cx - 6.5, box.y2 - 0.8), line(box.cx + 3.5, box.y2, box.cx + 6.5, box.y2 - 0.8)];
+
+const ABOVE = [-125, -90, -55];
+
+// The icons that carry an accent: [names, when it starts, its lines]. The start is a
+// share of the icon's duration, so it stays on the beat at any speed: a heart bursts as
+// it swells, a trophy shines once it has landed, and speed lines fill the room a truck
+// leaves behind. The lines keep a stroke's width of air from the artwork, or they would
+// read as part of the drawing. The icons are named one by one, because an accent says
+// something about the icon ("this heart is loved", "this truck is moving") and a word in
+// a name cannot tell whether it fits: a cracked heart throws no sparks, a parked car
+// leaves no lines, and sparks around a circled check would turn it into a sun.
+const ACCENTS = [
+  ['heart hearts', 0.13, (box) => sparks(box, [-157.5, -112.5, -67.5, -22.5, 22.5, 67.5, 112.5, 157.5])],
+  ['check checks', 0.7, (box) => sparks(box, [-120, -60, 0, 60, 120, 180])],
+  ['star', 0.75, (box) => sparks(box, [-54, 18, 90, 162, 234])],
+  ['bell concierge-bell', 0.1, (box) => sparks(box, [-150, -125, -55, -30])],
+  ['zap', 0.28, (box) => sparks(box, [-45, 45, 135, 225])],
+  ['lightbulb', 0.28, (box) => sparks(box, [-150, -120, -90, -60, -30])],
+  ['trophy crown gem coins coin', 0.9, (box) => sparks(box, ABOVE)],
+  ['thumbs-up', 0.5, (box) => sparks(box, ABOVE)],
+  ['camera', 0.6, (box) => sparks(box, [-70, -48, -26])],
+  ['megaphone', 0.15, (box) => sparks(box, [-30, 0, 30])],
+  ['mouse-pointer mouse-pointer-2', 0.24, (box) => rays(box.x1 + 0.5, box.y1 + 0.5, [-180, -135, -90], 3.5)],
+  ['map-pin', 0.6, thud],
+  ['send send-2 send-horizontal plane rocket', 0.36, (box, [p]) => streaks(box, Number(p.vars.dx ?? 1), Number(p.vars.dy ?? 0), 2.5)],
+  ['truck truck-delivery car bus van ambulance motorbike scooter shopping-cart tractor', 0.42, (box) => streaks(box, 1, 0, 0.5)],
+];
+const ACCENT_OF = new Map(ACCENTS.flatMap(([names, at, lines]) => names.split(' ').map((name) => [name, { at, lines }])));
+
+// Overlapping action: when a whole icon moves as one block, its loose pieces follow the
+// body a moment later, the way a leaf follows the apple and the eyes follow the face.
+// Strokes that touch stay together, so no line ever comes apart.
+//
+// The lag is in ms, sized so that a follower is never more than about a pixel behind.
+// Where the block turns or swells about a pivot, the lag is for a piece a third of the
+// icon away from it: further out a piece moves faster, so it waits less.
+const LAG_TURNING = { jelly: 40, sway: 50, swing: 50, wiggle: 20, pop: 30, beat: 30 };
+const LAG_MOVING = { bounce: 20, shake: 15 };
+
+function followThrough(parts, ic) {
+  if (parts.length !== 1) return parts;
+  const [p] = parts;
+  const turning = LAG_TURNING[p.anim];
+  const lag = turning || LAG_MOVING[p.anim];
+  if (!lag || p.each || p.els.length < 2 || p.vars.delay) return parts;
+  const pieces = ic.pieces(p.els);
+  if (pieces.length < 2) return parts;
+  // Every piece keeps the pivot the whole part had.
+  const origin = p.vars.tb === 'view-box' ? p.vars.o : originPx(p.vars.o || PRESETS[p.anim].origin, ic.box(p.els));
+  const [ox, oy] = origin.split(' ').map(parseFloat);
+  const size = (els) => Math.max(ic.box(els).w, 1) * Math.max(ic.box(els).h, 1);
+  const far = (els) => Math.hypot(ic.box(els).cx - ox, ic.box(els).cy - oy);
+  const [body, ...loose] = [...pieces].sort((a, b) => size(b) - size(a));
+  const vars = { ...p.vars, tb: 'view-box', o: origin };
+  const wait = (els) => `${Math.round(turning ? lag * Math.min(1, 8 / far(els)) : lag)}ms`;
+  // `block` marks the pieces of one part, which still counts as one when the icon's motion is named.
+  return [{ ...p, els: body, block: p, vars }, ...loose.map((els) => ({ ...p, els, block: p, vars: { ...vars, delay: wait(els) } }))];
 }
 
 // Results are kept per icon pool: two sets can each have an icon of the same name.
@@ -754,14 +1034,27 @@ function analyzeUncached(name, data, all) {
     }
     if (!found.length) {
       // Base outline was cut to make room for a corner badge: take the small added
-      // elements that cluster in one corner and are not leftovers of the cut outline.
+      // elements that cluster in one corner and are not part of the outline. A stroke is
+      // part of the outline when it is what is left of a cut stroke, or when it was
+      // redrawn and still reaches an edge of the box the outline had. Strokes that cross
+      // and are no bigger than a badge are judged together: one arm of a plus can lie
+      // right where the outline ran, the plus as a whole does not.
       const curKeys = new Set(ic.E.map((e) => e.key));
       const removed = baseEls.filter((e) => !curKeys.has(e.key));
-      const near = (a, b) => Math.abs(a - b) < 0.6;
-      const onOutline = (e) => removed.some((r) =>
-        e.x1 >= r.x1 - 0.6 && e.x2 <= r.x2 + 0.6 && e.y1 >= r.y1 - 0.6 && e.y2 <= r.y2 + 0.6 &&
-        (near(e.x1, r.x1) || near(e.x2, r.x2) || near(e.y1, r.y1) || near(e.y2, r.y2)));
-      const small = ic.sel(diff, (e) => e.w <= 12.5 && e.h <= 12.5 && !onOutline(e));
+      const cut = removed.flatMap((e) => trace(all[base].nodes[e.i]));
+      const close = (a, b) => Math.abs(a - b) < 0.6;
+      const redrawn = (i) => removed.some((r) => {
+        const e = ic.E[i];
+        return e.x1 >= r.x1 - 0.6 && e.x2 <= r.x2 + 0.6 && e.y1 >= r.y1 - 0.6 && e.y2 <= r.y2 + 0.6 &&
+          (close(e.x1, r.x1) || close(e.x2, r.x2) || close(e.y1, r.y1) || close(e.y2, r.y2));
+      });
+      const added = ic.pieces(diff, 1.2).flatMap((els) => {
+        if (leftover(els.flatMap((i) => ic.line(i)), cut)) return [];
+        const b = ic.box(els);
+        if (b.w <= 12.5 && b.h <= 12.5) return els.every(redrawn) ? [] : els;
+        return els.filter((i) => !redrawn(i));
+      }).sort((a, b) => a - b);
+      const small = ic.sel(added, (e) => e.w <= 12.5 && e.h <= 12.5);
       const corner = (els) => {
         const b = ic.box(els);
         return els.length && b.w <= 12.5 && b.h <= 12.5 && (b.x1 >= 10 || b.x2 <= 14) && (b.y1 >= 10 || b.y2 <= 14);
@@ -770,6 +1063,13 @@ function analyzeUncached(name, data, all) {
         const els = ic.sel(small, q);
         if (corner(els) && els.length > found.length) found = els;
       }
+      // A stroke that was taken for outline but floats free of it, right next to the
+      // badge, is part of the badge: the line of an exclamation mark can stand exactly
+      // where the outline ran, with only its dot off the outline.
+      const reaches = (i, els, reach) => els.some((k) => near(ic.line(i), ic.line(k), reach));
+      const loose = ic.rest(diff, found).filter((i) => found.length && ic.E[i].w <= 12.5 && ic.E[i].h <= 12.5 &&
+        reaches(i, found, 3.2) && !reaches(i, ic.rest(T, [...found, i]), 2.25));
+      if (loose.length && corner([...found, ...loose])) found = [...found, ...loose].sort((a, b) => a - b);
     }
     if (found.length && found.length < T.length) {
       accent = found;
@@ -794,7 +1094,10 @@ function analyzeUncached(name, data, all) {
       const a = mod || { parts: [part(accent, 'appear')] };
       const b = baseMotion(ic, base, rest);
       const delay = b ? '100ms' : '0ms';
-      parts = [...(b ? b.parts : []), ...a.parts.map((p) => ({ ...p, vars: { delay, ...p.vars } }))];
+      // The badge keeps clear of the base as it stands, and the base of everywhere the badge passes.
+      const badge = a.parts.map((p) => clear({ ...p, vars: { delay, ...p.vars } }, rest.flatMap((i) => ic.line(i)), ic));
+      const passes = b ? sweep(badge, accent, ic) : [];
+      parts = [...(b ? b.parts.map((p) => clear(p, passes, ic)) : []), ...badge];
       source = 'composite';
     }
   } else {
@@ -841,6 +1144,23 @@ function analyzeUncached(name, data, all) {
     parts = [each(T, 'draw')];
     source = 'fallback';
   }
-  const main = parts.reduce((a, b) => (b.els.length > a.els.length ? b : a)).anim;
-  return { name, base: accent.length ? base : null, source, motion: main, parts };
+  // Something that pops into place goes a little too far: by half a pixel, whatever its
+  // size. A fifth too big suits a dot, and would push a long line out of its frame.
+  parts = parts.map((p) => {
+    if (p.anim !== 'appear' || p.vars.amp !== undefined) return p;
+    const size = Math.max(...(p.each ? p.els.map((i) => [i]) : [p.els]).map((els) => Math.max(ic.box(els).w, ic.box(els).h)));
+    return size > 5 ? { ...p, vars: { ...p.vars, amp: round(5 / size) } } : p;
+  });
+  // The icon is named after the motion of its largest part.
+  const blocks = new Map();
+  for (const p of parts) {
+    const b = blocks.get(p.block || p) || { anim: p.anim, size: 0 };
+    b.size += p.els.length;
+    blocks.set(p.block || p, b);
+  }
+  const main = [...blocks.values()].reduce((a, b) => (b.size > a.size ? b : a)).anim;
+  const extra = ACCENT_OF.get(name);
+  const fx = extra ? extra.lines(ic.box(T), parts).map((f) => ({ ...f, vars: { at: extra.at } })) : [];
+  parts = followThrough(parts, ic);
+  return { name, base: accent.length ? base : null, source, motion: main, parts, fx };
 }

@@ -52,6 +52,11 @@ const BY_MOTION = {
   tick: 'draw nudge write grow-x grow-y fall rise fade blink flash burst search lift',
 };
 
+// An icon whose name means something else here than its words say.
+const BY_NAME = {
+  bolt: 'ratchet', // the hex bolt; in every other name a bolt is lightning
+};
+
 // A word can sit in a name that means something else: a baseball hat is not a ball.
 // Next to one of these words, the word asks for no sound.
 const NOT_WITH = {
@@ -76,6 +81,7 @@ const MOTIONS = index(BY_MOTION);
 
 /** The sound of the icon called `name` that plays `motion`. */
 export function soundOf(name, motion) {
+  if (Object.hasOwn(BY_NAME, name)) return BY_NAME[name];
   const words = name.split('-');
   // An icon that shows something switched off sounds like a switch going off.
   if (words.includes('off')) return 'down';

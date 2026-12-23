@@ -42,10 +42,12 @@ try {
         wrap.append(cell);
         if (k === 0) continue;
         svg.classList.add('ani-playing');
-        for (const a of svg.getAnimations({ subtree: true })) {
+        // One clock for the whole icon: a part that starts later is shown where it is at that moment.
+        const anims = svg.getAnimations({ subtree: true });
+        const total = Math.max(0, ...anims.map((a) => a.effect.getComputedTiming().endTime));
+        for (const a of anims) {
           a.pause();
-          const t = a.effect.getComputedTiming();
-          a.currentTime = fr[k - 1] * t.endTime;
+          a.currentTime = fr[k - 1] * total;
         }
       }
     }

@@ -3,8 +3,9 @@
 //   1. rest:   the animated SVG at rest is pixel-identical to the original static icon
 //   2. end:    after the animation finishes, the icon is back at its resting pose
 //   3. motion: mid-animation frames visibly differ from rest (every icon really moves)
-//   4. runtime: React SSR + vanilla createElement + <ani-icon> produce the same markup
-//   5. sound:  click sounds are opt-in, mutable, and toggles go up when switching on
+//   4. reach:  the keyframes are read by the build the way the browser plays them
+//   5. runtime: React SSR + vanilla createElement + <ani-icon> produce the same markup
+//   6. sound:  click sounds are opt-in, mutable, and toggles go up when switching on
 // Usage: node tests/verify.mjs   (exit code 1 on any failure)
 //   ANI_SAMPLE=40  render only every 40th icon, for a quick run while developing
 //   ANI_DEBUG=dir  save the screenshots that are compared
@@ -15,6 +16,9 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { PNG } from 'pngjs';
 import { loadSets, selectIcons } from '../src/artwork.mjs';
+import { VAR } from '../src/compile.mjs';
+import { PRESETS } from '../src/presets.mjs';
+import { frames, place } from '../src/reach.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const TYPES = { '.js': 'text/javascript', '.json': 'application/json', '.html': 'text/html', '.css': 'text/css', '.svg': 'image/svg+xml' };
@@ -124,10 +128,12 @@ try {
         if (mode === 'end') {
           a.finish();
           // Numeric end pose: transform identity (or a full turn), opacity 1, no dash offset.
+          // An accent is not part of the artwork: it ends as it rests, invisible.
           const cs = getComputedStyle(a.effect.target);
           const m = cs.transform === 'none' ? [1, 0, 0, 1, 0, 0] : cs.transform.match(/-?[\d.e-]+/g).map(Number);
           const identity = Math.abs(m[0] - 1) < 1e-3 && Math.abs(m[1]) < 1e-3 && Math.abs(m[2]) < 1e-3 && Math.abs(m[3] - 1) < 1e-3 && Math.abs(m[4]) < 1e-3 && Math.abs(m[5]) < 1e-3;
-          const ok = identity && Number(cs.opacity) === 1 && (cs.strokeDasharray === 'none' || parseFloat(cs.strokeDashoffset) === 0);
+          const accent = a.effect.target.classList.contains('ani-fx');
+          const ok = accent ? Number(cs.opacity) === 0 : identity && Number(cs.opacity) === 1 && (cs.strokeDasharray === 'none' || parseFloat(cs.strokeDashoffset) === 0);
           if (!ok) a.effect.target.closest('svg').dataset.endPose = 'moved';
         }
         else {
@@ -141,6 +147,11 @@ try {
     // Both report on the icons rendered last, by their position in the grid.
     window.__endMoved = () => [...grid.children].flatMap((cell, i) => (cell.querySelector('svg').dataset.endPose ? [i] : []));
     window.__noAnim = () => [...grid.children].flatMap((cell, i) => (cell.querySelector('svg').dataset.anims ? [] : [i]));
+    // The accent lines of the icons rendered last: [how many, how many can be seen now].
+    window.__accents = () => {
+      const lines = [...grid.querySelectorAll('.ani-fx')];
+      return [lines.length, lines.filter((el) => Number(getComputedStyle(el).opacity) > 0.5).length];
+    };
     return names;
   }, { CELL, SIZE, COLS, SAMPLE });
 
@@ -187,21 +198,26 @@ try {
   const grab = async () => PNG.sync.read(await page.screenshot({ clip: await page.locator('#grid').boundingBox(), timeout: 120000 }));
   const restBad = [];
   let restExact = 0;
+  const restTwice = [];
   let animations = 0;
   const endBad = [];
   const still = [];
   const noAnim = [];
+  // Accent lines are not part of the artwork: they may be seen only while an icon plays.
+  const accents = { lines: 0, rest: 0, playing: 0, end: 0 };
   for (let from = 0; from < names.length; from += BATCH) {
     const batch = names.slice(from, from + BATCH);
     await page.setViewportSize({ width: COLS * CELL, height: Math.ceil(batch.length / COLS) * CELL });
-    const shoot = async (mode, frac) => {
-      const count = await page.evaluate(([m, f, a, b]) => window.__render(m, f, a, b), [mode, frac, from, from + batch.length]);
+    const shoot = async (mode, frac, a = from, b = from + batch.length) => {
+      const count = await page.evaluate(([m, f, a, b]) => window.__render(m, f, a, b), [mode, frac, a, b]);
       await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
       return { png: await grab(), count };
     };
     const orig = (await shoot('orig')).png;
     const rest = (await shoot('rest')).png;
+    accents.rest += (await page.evaluate(() => window.__accents()))[1];
     const end = await shoot('end');
+    accents.end += (await page.evaluate(() => window.__accents()))[1];
     animations += end.count;
     noAnim.push(...(await page.evaluate(() => window.__noAnim())).map((i) => batch[i]));
     const endMoved = new Set((await page.evaluate(() => window.__endMoved())).map((i) => batch[i]));
@@ -214,9 +230,24 @@ try {
     }
     const mids = [];
     for (const f of [0.08, 0.2, 0.35, 0.55]) mids.push((await shoot('mid', f)).png);
+    const [lines, playing] = await page.evaluate(() => window.__accents());
+    accents.lines += lines;
+    accents.playing += playing;
+
+    // A cell that differs at rest is looked at again, on its own. Late in a long run the
+    // browser now and then rasterises a path a shade differently (seen on the static
+    // reference of one icon in 6,989: a few grey levels on some edge pixels, and not in a
+    // fresh page). A difference in the icon itself is still there the second time.
+    const again = new Map();
+    for (const [i, name] of batch.entries()) {
+      if (cellDiff(orig, rest, i) === 0) continue;
+      const one = [from + i, from + i + 1];
+      again.set(name, cellDiff((await shoot('orig', 0, ...one)).png, (await shoot('rest', 0, ...one)).png, 0));
+    }
+    restTwice.push(...[...again].filter(([, r]) => r === 0).map(([name]) => name));
 
     batch.forEach((name, i) => {
-      const r = cellDiff(orig, rest, i);
+      const r = again.get(name) ?? 0;
       if (r === 0) restExact++;
       else restBad.push(`${name}(${r}px)`);
       // A non-identity end transform is only allowed for symmetric turns that look identical.
@@ -228,13 +259,50 @@ try {
   }
 
   console.log(`icons: ${names.length}, running animations when played: ${animations}`);
-  console.log(`rest pixel-identical to static artwork: ${restExact}/${names.length}`);
+  console.log(`rest pixel-identical to static artwork: ${restExact}/${names.length}${restTwice.length ? ` (on a second look: ${restTwice.join(', ')})` : ''}`);
   console.log(`returns to rest after animation: ${names.length - endBad.length}/${names.length}`);
   console.log(`visibly moves mid-animation: ${names.length - still.length}/${names.length}`);
+  console.log(`accent lines: ${accents.lines}, seen at rest ${accents.rest}, while playing ${accents.playing}, after the animation ${accents.end}`);
+  if (accents.rest || accents.end || accents.playing !== accents.lines) failures.push(`accent lines must show only while an icon plays: ${JSON.stringify(accents)}`);
   if (restBad.length) failures.push(`rest differs from static artwork: ${restBad.join(', ')}`);
   if (endBad.length) failures.push(`end pose differs from rest: ${endBad.join(', ')}`);
   if (still.length) failures.push(`no visible motion: ${still.join(', ')}`);
   if (noAnim.length) failures.push(`no animations attached: ${noAnim.join(', ')}`);
+
+  // The build reads where a part passes from the keyframes of its preset (src/reach.mjs),
+  // to keep a base and its badge apart. What it reads must be what the browser plays: at
+  // every keyframe of every preset, with and without motion variables.
+  const readings = [];
+  for (const anim of Object.keys(PRESETS)) {
+    for (const vars of [{}, { amp: 0.5, deg: '90deg', dx: 1, dy: -1, s: 0.75, dist: '4px' }]) {
+      const keys = frames(anim, vars).map(([percent, pose]) => [percent, place([0, 0, 1, 0, 0, 1], pose, 0, 0)]);
+      if (keys.length) readings.push({ anim, style: Object.entries(vars).map(([k, v]) => `${VAR[k]}:${v}`).join(';'), keys });
+    }
+  }
+  const misread = await page.evaluate((readings) => readings.flatMap(({ anim, style, keys }) => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    svg.setAttribute('class', 'ani ani-playing');
+    path.setAttribute('class', `ani-x ani-${anim}`);
+    path.setAttribute('d', 'M4 12h16');
+    path.setAttribute('style', style);
+    svg.append(path);
+    document.body.append(svg);
+    const [a] = path.getAnimations();
+    a.pause();
+    const t = a.effect.getComputedTiming();
+    // matrix(a, b, c, d, e, f) takes (0,0) to (e,f), (1,0) to (a+e, b+f) and (0,1) to (c+e, d+f).
+    const off = keys.filter(([percent, [e, f, x1, y1, x2, y2]]) => {
+      a.currentTime = t.delay + (percent / 100) * t.duration;
+      const css = getComputedStyle(path).transform;
+      const played = css === 'none' ? [1, 0, 0, 1, 0, 0] : css.match(/-?[\d.e-]+/g).map(Number);
+      return [x1 - e, y1 - f, x2 - e, y2 - f, e, f].some((v, k) => Math.abs(v - played[k]) > 1e-3);
+    });
+    svg.remove();
+    return off.length ? [`${anim}${style ? ' with variables' : ''} at ${off.map(([percent]) => `${percent}%`).join(' ')}`] : [];
+  }), readings);
+  console.log(`keyframes read the way the browser plays them: ${readings.length - misread.length}/${readings.length}`);
+  if (misread.length) failures.push(`keyframes misread: ${misread.join(', ')}`);
 
   // Toggles: switching on visibly changes the icon; switching back restores it exactly.
   const toggleNames = await page.evaluate(async () => (await fetch('/dist/manifest.json').then((r) => r.json())).icons.filter((i) => i.categories.includes('toggles')).map((i) => i.name));

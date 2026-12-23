@@ -55,7 +55,7 @@ const soundFor = (name, motion) => {
 for (const name of names) {
   const ic = data.icons[name];
   const result = analyze(name, ic, ic.pool);
-  const tree = compile(ic.nodes, result.parts);
+  const tree = compile(ic.nodes, result.parts, result.fx);
   icons[name] = { name, motion: result.motion, sound: soundFor(name, result.motion), tree };
   manifest.push({ name, motion: result.motion, sound: icons[name].sound, source: result.source, categories: ic.categories, tags: ic.tags, aliases: ic.aliases });
   stats.motion[result.motion] = (stats.motion[result.motion] || 0) + 1;

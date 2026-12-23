@@ -24,7 +24,7 @@ Pure SVG + CSS. No animation library. About 1 kB per icon.
 - **Animations that fit the icon.** Bells ring, trash lids lift, locks click open, clock hands sweep, Wi-Fi waves fill in, chart bars grow, paper planes fly off and come back, and arrows nudge the way they point.
 - **Toggle icons** switch between two states: menu ↔ close, play ↔ pause, light ↔ dark, copy ↔ copied, like, save, mute and more.
 - **Optional click sounds.** Add `sound` and a clicked icon sounds like what it shows: a bell dings, a camera clicks its shutter, a coin chimes, a pen scribbles. There are 35 sounds, all synthesised in the browser, so there are no audio files, and one call mutes them all. Off by default.
-- **Tiny and fast.** It is plain SVG with CSS keyframes, with no Lottie, no Motion/Framer and no runtime. A standalone icon is about 1 kB gzipped and the shared runtime is about 6 kB. Only `transform`, `opacity` and `stroke-dashoffset` are animated, so there is no layout work.
+- **Tiny and fast.** It is plain SVG with CSS keyframes, with no Lottie, no Motion/Framer and no runtime. A standalone icon is about 1 kB gzipped and the shared runtime is about 7 kB. Only `transform`, `opacity` and `stroke-dashoffset` are animated, so there is no layout work.
 - **Works everywhere.** React, plain JavaScript, a no-build web component, or SVG pasted straight into HTML, Webflow or WordPress.
 - **Looks like a normal icon at rest.** Every icon renders pixel-identically to its static artwork until it animates, and always returns to that pose afterwards.
 - **Accessible.** Icons are `aria-hidden` by default. Inside an `ani-trigger` button or link they also play on keyboard focus, and they respect `prefers-reduced-motion`.
@@ -41,7 +41,7 @@ npm i anicon
 # or: pnpm add anicon · yarn add anicon · bun add anicon
 ```
 
-Zero runtime dependencies and TypeScript types included. Every icon is its own ES module, so bundlers ship only the icons you import (one React icon plus the shared runtime is about 16 kB minified, before gzip). React is an optional peer dependency.
+Zero runtime dependencies and TypeScript types included. Every icon is its own ES module, so bundlers ship only the icons you import (one React icon plus the shared runtime is about 22 kB minified, 5 kB gzipped). React is an optional peer dependency.
 
 | Import | What you get |
 | --- | --- |
@@ -277,6 +277,7 @@ Everything is CSS custom properties and classes:
 .ani { --ani-duration: 800ms; }   /* base animation duration */
 .ani { --ani-stagger: 40ms; }     /* gap between sequenced strokes */
 .ani { --ani-toggle: 250ms; }     /* toggle morph speed */
+.ani { --ani-accents: none; }     /* no sparks or speed lines; they reach a few pixels past the icon */
 ```
 
 ```html
@@ -289,7 +290,7 @@ Everything is CSS custom properties and classes:
 
 Each icon's animation was chosen automatically by analysing the icon's own SVG geometry ([`src/motion.mjs`](src/motion.mjs)). The analysis has three steps:
 
-1. **Badges.** Derived icons such as `file-plus` or `bell-off` are compared with their base icon, element by element, to find the small badge that was added. The base keeps its own motion and the badge gets one that fits its meaning: a plus spins, a check draws itself, a heart beats, an "off" slash draws across.
+1. **Badges.** Derived icons such as `file-plus` or `bell-off` are compared with their base icon, element by element, to find the small badge that was added. The base keeps its own motion and the badge gets one that fits its meaning: a plus spins, a check draws itself, a heart beats, an "off" slash draws across. A base whose outline was cut to make room for the badge still moves as one piece, and the two keep out of each other's way: a part that has no room moves less.
 2. **Name semantics.** About 150 rules map names to motions, then pick parts of the icon by geometry:
    - lids are the top band of the icon,
    - clock hands are the strokes that meet at the face's centre,
@@ -298,7 +299,14 @@ Each icon's animation was chosen automatically by analysing the icon's own SVG g
    - slider knobs slide along their tracks.
 3. **Structure and category fallbacks.** Icons with a frame (a file, a square, a circle) animate their inner content. Everything else gets a motion suited to its category, so no icon is left static.
 
-All motion comes from 39 keyframe presets ([`src/presets.mjs`](src/presets.mjs)), tuned per element with CSS variables (pivot, direction, amplitude, stagger). New artwork picks up motions from the same rules automatically.
+The motions are drawn the way an animator would draw them:
+
+- A move starts with a small move the other way: a cog winds up before it spins, an arrow pulls back before it shoots. It goes a little too far and settles.
+- Soft things squash when they land and stretch when they leap.
+- When an icon moves as one piece, its loose parts follow a moment behind the body, like the leaf of an apple. Strokes that touch stay together.
+- A few icons carry an accent that is drawn only during a hover or click play, never in a loop: a heart throws sparks, a truck leaves speed lines, a map pin lands with a thud.
+
+All motion comes from 40 keyframe presets ([`src/presets.mjs`](src/presets.mjs)), tuned per element with CSS variables (pivot, direction, amplitude, stagger). New artwork picks up motions from the same rules automatically.
 
 ## Verified in a real browser
 
@@ -307,6 +315,8 @@ All motion comes from 39 keyframe presets ([`src/presets.mjs`](src/presets.mjs))
 - each outline and brand icon at rest is **pixel-identical** to its static artwork,
 - each one **returns exactly to rest** after its animation (checked numerically on transform, opacity and dash offset),
 - each one **visibly moves** partway through its animation,
+- the keyframes are **read by the build the way the browser plays them** (the build uses them to keep a base and its badge apart),
+- accent lines are **seen only while an icon plays**, never at rest or afterwards,
 - each toggle **switches on and back** cleanly, and click fires `ani-toggle`,
 - click sounds are **rendered and measured**: every one of the 35 is short and clean, they are fetched only when an icon asks for sound, silent unless an icon opts in, silent when muted, and toggles rise when switched on and fall when switched off,
 - the string renderer, the DOM renderer, the web component and React SSR all produce the same markup.

@@ -115,3 +115,84 @@ export function union(els) {
   );
   return { x1: b[0], y1: b[1], x2: b[2], y2: b[3], w: b[2] - b[0], h: b[3] - b[1], cx: (b[0] + b[2]) / 2, cy: (b[1] + b[3]) / 2 };
 }
+
+/** Points along the centre line of an element's stroke, at most `step` apart: [x, y, x, y, …]. */
+export function trace([tag, a], step = 0.5) {
+  const out = [];
+  const lineTo = (x1, y1, x2, y2) => {
+    const n = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / step));
+    for (let k = 1; k <= n; k++) out.push(x1 + ((x2 - x1) * k) / n, y1 + ((y2 - y1) * k) / n);
+  };
+  // A Bézier curve given by its control points; it is never longer than its control polygon.
+  const curveTo = (p) => {
+    let reach = 0;
+    for (let k = 2; k < p.length; k += 2) reach += Math.hypot(p[k] - p[k - 2], p[k + 1] - p[k - 1]);
+    const n = Math.max(1, Math.ceil(reach / step));
+    for (let k = 1; k <= n; k++) {
+      let q = p;
+      while (q.length > 2) q = q.slice(2).map((v, j) => q[j] + (v - q[j]) * (k / n)); // de Casteljau
+      out.push(q[0], q[1]);
+    }
+  };
+  const ring = (cx, cy, rx, ry) => {
+    const n = Math.max(8, Math.ceil((2 * Math.PI * Math.max(rx, ry)) / step));
+    for (let k = 0; k < n; k++) out.push(cx + rx * Math.cos((2 * Math.PI * k) / n), cy + ry * Math.sin((2 * Math.PI * k) / n));
+  };
+  const corners = (pts, closed) => {
+    out.push(pts[0], pts[1]);
+    for (let k = 2; k < pts.length; k += 2) lineTo(pts[k - 2], pts[k - 1], pts[k], pts[k + 1]);
+    if (closed) lineTo(pts[pts.length - 2], pts[pts.length - 1], pts[0], pts[1]);
+  };
+  if (tag === 'circle') ring(a.cx, a.cy, a.r, a.r);
+  else if (tag === 'ellipse') ring(a.cx, a.cy, a.rx, a.ry);
+  else if (tag === 'line') corners([a.x1, a.y1, a.x2, a.y2]);
+  else if (tag === 'rect') {
+    const [x, y] = [a.x ?? 0, a.y ?? 0];
+    corners([x, y, x + a.width, y, x + a.width, y + a.height, x, y + a.height], true); // rounded corners are within reach
+  } else if (tag === 'polyline' || tag === 'polygon') corners(a.points.trim().split(/[\s,]+/).map(Number), tag === 'polygon');
+  else if (tag === 'path') {
+    let start = [0, 0];
+    svgpath(a.d).abs().unarc().unshort().iterate(([cmd, ...v], _, x, y) => {
+      if (cmd === 'M') { start = v; out.push(v[0], v[1]); }
+      else if (cmd === 'L') lineTo(x, y, v[0], v[1]);
+      else if (cmd === 'H') lineTo(x, y, v[0], y);
+      else if (cmd === 'V') lineTo(x, y, x, v[0]);
+      else if (cmd === 'C' || cmd === 'Q') curveTo([x, y, ...v]);
+      else if (cmd === 'Z') lineTo(x, y, start[0], start[1]);
+    });
+  } else throw new Error(`no outline for <${tag}>`);
+  return out;
+}
+
+/** Do two traced strokes come within `reach` of each other? */
+export function near(a, b, reach) {
+  const limit = reach * reach;
+  for (let i = 0; i < a.length; i += 2) {
+    for (let j = 0; j < b.length; j += 2) {
+      const dx = a[i] - b[j];
+      const dy = a[i + 1] - b[j + 1];
+      if (dx * dx + dy * dy <= limit) return true;
+    }
+  }
+  return false;
+}
+
+/** The share of traced stroke `a` (0 to 1) that runs along traced stroke `b`, no further than `reach` from it. */
+export function along(a, b, reach) {
+  let on = 0;
+  for (let i = 0; i < a.length; i += 2) if (near([a[i], a[i + 1]], b, reach)) on++;
+  return a.length ? on / (a.length / 2) : 0;
+}
+
+/** The smallest distance between two traced strokes. */
+export function apart(a, b) {
+  let least = Infinity;
+  for (let i = 0; i < a.length; i += 2) {
+    for (let j = 0; j < b.length; j += 2) {
+      const dx = a[i] - b[j];
+      const dy = a[i + 1] - b[j + 1];
+      if (dx * dx + dy * dy < least) least = dx * dx + dy * dy;
+    }
+  }
+  return Math.sqrt(least);
+}

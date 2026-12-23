@@ -4,10 +4,18 @@
 // the source paint order, so a resting icon renders pixel-identically to the static icon. A part
 // that moves several elements together gives each of them the same transform and a
 // shared pivot expressed in viewBox units (transform-box: view-box).
+//
+// Accents (`fx`) are the one thing added to the artwork: short lines that show only
+// while the icon plays. They come after the artwork and carry display="none", so at
+// rest, and without the stylesheet, they are not drawn at all and the icon paints
+// exactly as its static artwork does. Playing switches them on; opacity="0" then keeps
+// them unseen until their keyframes show them, and all along under reduced motion.
 import { describe, union } from './geometry.mjs';
 import { PRESETS } from './presets.mjs';
 
-const VAR = { o: '--ani-o', tb: '--ani-tb', dx: '--ani-dx', dy: '--ani-dy', deg: '--ani-deg', s: '--ani-s', amp: '--ani-amp', delay: '--ani-delay', dist: '--ani-dist', fade: '--ani-fade' };
+export const VAR = { o: '--ani-o', tb: '--ani-tb', dx: '--ani-dx', dy: '--ani-dy', deg: '--ani-deg', s: '--ani-s', amp: '--ani-amp', delay: '--ani-delay', at: '--ani-at', from: '--ani-from', dist: '--ani-dist', fade: '--ani-fade' };
+// Presets that draw along the stroke need its length normalised to 1.
+const ALONG_STROKE = new Set(['draw', 'shoot']);
 const r = (v) => Math.round(v * 100) / 100;
 
 function style(vars, index) {
@@ -22,7 +30,7 @@ function style(vars, index) {
 }
 
 /** Resolve a percentage/keyword origin against a box into viewBox pixels. */
-function originPx(origin, box) {
+export function originPx(origin, box) {
   const words = (origin || 'center').trim().split(/\s+/);
   const kw = { left: '0%', right: '100%', top: '0%', bottom: '100%', center: '50%' };
   const [ox, oy = '50%'] = words.map((w) => kw[w] || w);
@@ -30,7 +38,18 @@ function originPx(origin, box) {
   return `${r(resolve(ox, box.x1, box.w))}px ${r(resolve(oy, box.y1, box.h))}px`;
 }
 
-export function compile(nodes, parts) {
+const motionAttrs = (anim, st, accent) => ({
+  class: `ani-x ani-${anim}${accent ? ' ani-fx' : ''}`,
+  ...(accent ? { display: 'none', opacity: 0 } : {}),
+  ...(st ? { style: st } : {}),
+  ...(ALONG_STROKE.has(anim) ? { pathLength: 1 } : {}),
+});
+
+/**
+ * `parts` move elements of the artwork: { els, anim, each, vars }.
+ * `fx` are accents added after it: { tag, attrs, anim, vars }.
+ */
+export function compile(nodes, parts, fx = []) {
   const E = describe(nodes);
   const attrsFor = new Map();
   for (const p of parts) {
@@ -40,16 +59,12 @@ export function compile(nodes, parts) {
       const box = union(p.els.map((i) => E[i]));
       vars = { ...vars, tb: 'view-box', o: originPx(vars.o || PRESETS[p.anim].origin, box) };
     }
-    p.els.forEach((i, pos) => {
-      const st = style(vars, p.each ? pos : 0);
-      attrsFor.set(i, {
-        class: `ani-x ani-${p.anim}`,
-        ...(st ? { style: st } : {}),
-        ...(p.anim === 'draw' ? { pathLength: 1 } : {}),
-      });
-    });
+    p.els.forEach((i, pos) => attrsFor.set(i, motionAttrs(p.anim, style(vars, p.each ? pos : 0))));
   }
-  return nodes.map(([tag, attrs], i) => [tag, { ...attrs, ...(attrsFor.get(i) || {}) }]);
+  return [
+    ...nodes.map(([tag, attrs], i) => [tag, { ...attrs, ...(attrsFor.get(i) || {}) }]),
+    ...fx.map((f) => [f.tag, { ...f.attrs, ...motionAttrs(f.anim, style(f.vars), true) }]),
+  ];
 }
 
 export function usedPresets(tree, out = new Set()) {
