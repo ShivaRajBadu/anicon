@@ -17,9 +17,11 @@ import { compile, usedPresets } from '../src/compile.mjs';
 import { CORE_CSS, fullCss, presetCss } from '../src/presets.mjs';
 import { BRANDS } from '../src/brands.mjs';
 import { TOGGLES, buildToggles } from '../src/toggles.mjs';
+import { loadSets, selectIcons } from '../src/artwork.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const data = JSON.parse(readFileSync(join(root, 'data', 'icons.json'), 'utf8'));
+// The outline icons: every set in data/, minus what an earlier set already has.
+const data = selectIcons(loadSets(root));
 const brandData = JSON.parse(readFileSync(join(root, 'data', 'brands.json'), 'utf8')).brands;
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const dist = join(root, 'dist');
@@ -42,7 +44,7 @@ const stats = { motion: {}, source: {} };
 
 for (const name of names) {
   const ic = data.icons[name];
-  const result = analyze(name, ic, data.icons);
+  const result = analyze(name, ic, ic.pool);
   const tree = compile(ic.nodes, result.parts);
   icons[name] = { name, motion: result.motion, tree };
   manifest.push({ name, motion: result.motion, source: result.source, categories: ic.categories, tags: ic.tags, aliases: ic.aliases });
@@ -179,5 +181,9 @@ if (existsSync(join(root, 'site'))) {
 }
 
 console.log(`Built ${names.length} animated icons (${exportNames.size} export names incl. aliases).`);
+for (const s of data.summary.slice(1)) {
+  const left = [[s.sameName, 'same name'], [s.sameDrawing, 'same drawing'], [s.reserved, 'reserved name']].filter(([n]) => n).map(([n, why]) => `${n} ${why}`);
+  console.log(`set ${s.set}: ${s.added} of ${s.total} icons added${left.length ? `; left out: ${left.join(', ')}` : ''}`);
+}
 console.log('motion sources:', stats.source);
 console.log('motions:', Object.entries(stats.motion).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}:${v}`).join(' '));

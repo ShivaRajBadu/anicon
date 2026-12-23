@@ -2,7 +2,7 @@
 
 # Anicon
 
-**2,306 free animated SVG icons for React and the web, with hover, click and toggle micro-animations.**<br>
+**7,007 free animated SVG icons for React and the web, with hover, click and toggle micro-animations.**<br>
 Pure SVG + CSS. No animation library. About 1 kB per icon.
 
 [**Browse all icons →**](https://shivarajbadu.github.io/anicon/)
@@ -10,7 +10,7 @@ Pure SVG + CSS. No animation library. About 1 kB per icon.
 [![npm version](https://img.shields.io/npm/v/anicon?color=ff4d2e)](https://www.npmjs.com/package/anicon)
 [![npm downloads](https://img.shields.io/npm/dm/anicon)](https://www.npmjs.com/package/anicon)
 [![MIT license](https://img.shields.io/badge/license-MIT-black)](LICENSE)
-[![2,306 icons](https://img.shields.io/badge/icons-2%2C306-ff4d2e)](https://shivarajbadu.github.io/anicon/)
+[![7,007 icons](https://img.shields.io/badge/icons-7%2C007-ff4d2e)](https://shivarajbadu.github.io/anicon/)
 [![zero dependencies](https://img.shields.io/badge/dependencies-0-black)](package.json)
 [![verified in Chromium](https://github.com/ShivaRajBadu/anicon/actions/workflows/verify.yml/badge.svg)](https://github.com/ShivaRajBadu/anicon/actions/workflows/verify.yml)
 
@@ -20,7 +20,7 @@ Pure SVG + CSS. No animation library. About 1 kB per icon.
 
 ## Why this icon set
 
-- **One of the largest free, MIT-licensed animated icon sets.** It has 2,199 outline icons, 89 brand logos and 18 two-state toggles, and every icon has its own animation.
+- **One of the largest free, MIT-licensed animated icon sets.** It has 6,900 outline icons, 89 brand logos and 18 two-state toggles, and every icon has its own animation.
 - **Animations that fit the icon.** Bells ring, trash lids lift, locks click open, clock hands sweep, Wi-Fi waves fill in, chart bars grow, paper planes fly off and come back, and arrows nudge the way they point.
 - **Toggle icons** switch between two states: menu ↔ close, play ↔ pause, light ↔ dark, copy ↔ copied, like, save, mute and more.
 - **Optional click sounds.** Add `sound` and a clicked icon dings, pops, ticks or whooshes to match its motion. The sounds are synthesised in the browser, so there are no audio files, and one call mutes them all. Off by default.
@@ -50,7 +50,7 @@ Zero runtime dependencies and TypeScript types included. Every icon is its own E
 | `anicon` | icon data + vanilla renderer (`createElement`, `toSvg`, `createIcons`) |
 | `anicon/icons/bell` | one icon's data as a default export |
 | `anicon/element` | the `<ani-icon>` web component |
-| `anicon/all` | `{ icons }` map of every icon by name (large; for CDN or dynamic use) |
+| `anicon/all` | `{ icons }` map of every icon by name (about 500 kB gzipped; for CDN or dynamic use) |
 | `anicon/css` | the shared stylesheet, if you'd rather link it than inject it |
 | `anicon/svg/bell.svg` | the standalone animated SVG file |
 | `anicon/manifest.json` | names, categories, tags, aliases and motion of every icon |
@@ -167,7 +167,7 @@ To replace placeholders on a page:
 
 On a toggle, the element's `state` attribute follows clicks. You can also call `el.play()` and `el.toggle()`.
 
-With a bundler, `import 'anicon/element';` registers the same element. It loads every icon so any `name` works; for a small bundle, prefer the React or vanilla imports.
+With a bundler, `import 'anicon/element';` registers the same element. It loads every icon (about 500 kB gzipped) so any `name` works; for a small bundle, prefer the React or vanilla imports.
 
 ## Plain SVG
 
@@ -321,7 +321,7 @@ npm run test:package     # pack the tarball, install it in a fresh project, chec
 npm run filmstrip -- out.png bell trash lock   # frame-by-frame PNG of chosen icons
 node tests/preview.mjs   # regenerate assets/preview.gif (needs ffmpeg)
 npm run sync:brands      # refresh brand logos
-npm run sync -- <git-url> <tag>   # refresh the outline artwork snapshot
+npm run sync -- <git-url> <tag> [--set <n>] [--icons <dir>]   # refresh the outline artwork snapshot
 ```
 
 Contributions are welcome. To change how an icon moves, edit or add a rule in `src/motion.mjs`, run `npm run build && npm test`, and check the result with `npm run filmstrip`.

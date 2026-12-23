@@ -12,7 +12,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const work = mkdtempSync(join(tmpdir(), 'ani-pack-'));
 const failures = [];
-const run = (cmd, args, cwd = work) => execFileSync(cmd, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+// The buffer has to hold `npm pack --json`, which lists every file of the package.
+const run = (cmd, args, cwd = work) => execFileSync(cmd, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 256 * 1024 * 1024 });
 
 try {
   // 1. Tarball contents
@@ -57,7 +58,8 @@ console.log(JSON.stringify(out));
 `);
   const used = JSON.parse(run('node', ['use.mjs']).trim());
   for (const [k, v] of Object.entries(used)) if (v === false) failures.push(`runtime: ${k} failed`);
-  if (used.all < 2306) failures.push(`runtime: all map has ${used.all} icons`);
+  const built = JSON.parse(readFileSync(join(root, 'dist', 'manifest.json'), 'utf8')).icons.length;
+  if (used.all < built) failures.push(`runtime: all map has ${used.all} icons, the build made ${built}`);
   console.log('node ESM + React SSR:', JSON.stringify(used));
 
   // 4. TypeScript (bundler and node16 resolution, strict)

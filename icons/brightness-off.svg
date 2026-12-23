@@ -1,0 +1,17 @@
+<!-- anicon: brightness-off | licenses: https://github.com/ShivaRajBadu/anicon/tree/main/licenses -->
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ani ani-icon-brightness-off"><style>.ani .ani-x{transform-box:var(--ani-tb,fill-box);transform-origin:var(--ani-o,var(--ani-o0,center))}
+:is(.ani:not([data-ani-trigger]):hover,.ani[data-ani-trigger=hover]:hover,.ani.ani-playing,.ani[data-ani-trigger=loop],.ani-trigger:hover .ani:not([data-ani-trigger=click],[data-ani-trigger=none]),.ani-trigger:focus-visible .ani:not([data-ani-trigger=click],[data-ani-trigger=none])){overflow:visible}
+:is(.ani:not([data-ani-trigger]):hover,.ani[data-ani-trigger=hover]:hover,.ani.ani-playing,.ani[data-ani-trigger=loop],.ani-trigger:hover .ani:not([data-ani-trigger=click],[data-ani-trigger=none]),.ani-trigger:focus-visible .ani:not([data-ani-trigger=click],[data-ani-trigger=none])) .ani-x{animation:var(--ani-a) calc(var(--ani-duration,600ms) * var(--ani-k,1)) var(--ani-e,ease) calc(var(--ani-delay,0ms) + var(--ani-i,0) * var(--ani-stagger,70ms)) var(--ani-iter,1) both}
+.ani[data-ani-trigger=loop]{--ani-iter:infinite}
+.ani.ani-resetting .ani-x{animation:none!important}
+.ani{transition:scale .15s ease}
+.ani:active:not([data-ani-trigger=none]){scale:.9}
+.ani .ani-t{transform-box:var(--ani-tb,fill-box);transform-origin:var(--ani-o,center);transition:transform var(--ani-toggle,.38s) cubic-bezier(.65,0,.35,1),opacity calc(var(--ani-toggle,.38s) * .7) ease,fill .2s ease,stroke-dashoffset var(--ani-toggle,.38s) cubic-bezier(.65,0,.35,1)}
+.ani .ani-show-on,.ani[data-state=on] .ani-show-off{opacity:0;transform:var(--ani-hide,scale(.5))}
+.ani[data-state=on] .ani-show-on{opacity:1;transform:none}
+.ani[data-state=on] .ani-morph{transform:var(--ani-on)}
+.ani .ani-draw-on{stroke-dasharray:1;stroke-dashoffset:1}
+.ani[data-state=on] .ani-draw-on{stroke-dashoffset:0;transition-delay:.08s}
+.ani .ani-fill-on{fill:transparent}
+.ani[data-state=on] .ani-fill-on{fill:currentColor}
+@media (prefers-reduced-motion:reduce){.ani:not([data-ani-motion=always]) .ani-x{animation:none!important}.ani:not([data-ani-motion=always]) .ani-t{transition:none!important}}.ani-draw{--ani-a:ani-draw;--ani-k:1.1;--ani-e:cubic-bezier(.65,0,.35,1)}@keyframes ani-draw{0%{stroke-dasharray:1;stroke-dashoffset:1;opacity:0}6%{opacity:1}99%{stroke-dasharray:1;stroke-dashoffset:0}100%{stroke-dasharray:none;stroke-dashoffset:0}}.ani-shake{--ani-a:ani-shake;--ani-k:0.8;--ani-e:linear}@keyframes ani-shake{0%,100%{transform:translateX(0)}15%,55%{transform:translateX(calc(-1.5px * var(--ani-amp,1)))}35%,75%{transform:translateX(calc(1.5px * var(--ani-amp,1)))}90%{transform:translateX(-.5px)}}</style><path d="M12 3v5m0 4v9" class="ani-x ani-shake" style="--ani-amp:0.5;--ani-tb:view-box;--ani-o:12px 12px"/><path d="M5.641 5.631a9 9 0 1 0 12.719 12.738m1.68 -2.318a9 9 0 0 0 -12.074 -12.098" class="ani-x ani-shake" style="--ani-amp:0.5;--ani-tb:view-box;--ani-o:12px 12px"/><path d="M12.5 8.5l4.15 -4.15" class="ani-x ani-shake" style="--ani-amp:0.5;--ani-tb:view-box;--ani-o:12px 12px"/><path d="M12 14l1.025 -.983m2.065 -1.981l4.28 -4.106" class="ani-x ani-shake" style="--ani-amp:0.5;--ani-tb:view-box;--ani-o:12px 12px"/><path d="M12 19.6l3.79 -3.79m2 -2l3.054 -3.054" class="ani-x ani-shake" style="--ani-amp:0.5;--ani-tb:view-box;--ani-o:12px 12px"/><path d="M3 3l18 18" class="ani-x ani-draw" pathLength="1"/></svg>

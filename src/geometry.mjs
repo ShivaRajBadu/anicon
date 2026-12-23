@@ -1,5 +1,41 @@
 // Geometry helpers: bounding boxes for the flat SVG elements of a 24px stroke icon.
 import { svgPathBbox } from 'svg-path-bbox';
+import svgpath from 'svgpath';
+
+/**
+ * Some icon sets write circles and rectangles as paths. Recognise a path that is one full
+ * circle ('circle') or a closed frame of horizontal and vertical lines with optional
+ * rounded corners ('box'), so the motion rules treat it like <circle> or <rect>.
+ */
+function pathShape(d, w, h) {
+  if (!/^[Mm][^a-zA-Z]*(?:[MmHhVvLlAaZz][^a-zA-Z]*)+$/.test(d)) return null; // moves, lines and arcs only
+  let start = null;
+  let end = null;
+  let lines = 0;
+  let plain = true;
+  const radii = [];
+  svgpath(d).abs().iterate(([cmd, a, b, , , , x2, y2], _, x, y) => {
+    if (cmd === 'M') {
+      if (lines || radii.length) plain = false; // a second subpath
+      start = end = [a, b];
+    } else if (cmd === 'H') end = [a, y];
+    else if (cmd === 'V') end = [x, a];
+    else if (cmd === 'L') {
+      if (a !== x && b !== y) plain = false; // a slanted line
+      end = [a, b];
+    } else if (cmd === 'A') {
+      if (a !== b) plain = false; // an elliptical arc
+      radii.push(a);
+      end = [x2, y2];
+    } else if (cmd === 'Z') end = start;
+    if (cmd === 'H' || cmd === 'V' || cmd === 'L') lines++;
+  });
+  if (!plain || !start || Math.hypot(end[0] - start[0], end[1] - start[1]) > 0.05) return null;
+  const r = Math.max(0, ...radii);
+  if (!lines && radii.length >= 2 && radii.every((v) => v === r) && Math.abs(w - h) < 0.05 && Math.abs(2 * r - w) < 0.05) return 'circle';
+  if (lines >= 4 && w >= 3 && h >= 3 && r <= Math.min(w, h) / 2 + 0.01) return 'box';
+  return null;
+}
 
 export function bbox([tag, a]) {
   switch (tag) {
@@ -52,6 +88,7 @@ export function describe(nodes) {
       }
       key = `S${x1},${y1},${x2},${y2},${slope}`;
     }
+    const shape = tag === 'path' ? pathShape(d, w, h) : null;
     return {
       i,
       tag,
@@ -60,8 +97,11 @@ export function describe(nodes) {
       cy: (y1 + y2) / 2,
       area: Math.max(w, 1) * Math.max(h, 1),
       filled: attrs.fill && attrs.fill !== 'none',
+      // A circle or a rectangle, whether it is written as that element or as a path.
+      round: tag === 'circle' || shape === 'circle',
+      box: tag === 'rect' || shape === 'box',
       // The icon set draws dots as zero-length paths ("M12 20h.01").
-      dot: w < 0.5 && h < 0.5 || (tag === 'circle' && attrs.r <= 1.2),
+      dot: w < 0.5 && h < 0.5 || (tag === 'circle' && attrs.r <= 1.2) || (shape === 'circle' && w <= 2.41),
       straight,
       key,
     };

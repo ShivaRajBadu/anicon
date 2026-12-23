@@ -12,9 +12,13 @@ import { extname, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { PNG } from 'pngjs';
+import { loadSets, selectIcons } from '../src/artwork.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const TYPES = { '.js': 'text/javascript', '.json': 'application/json', '.html': 'text/html', '.css': 'text/css', '.svg': 'image/svg+xml' };
+// The static artwork each animated icon is compared with: the outline icons the build
+// picks from the sets in data/, exactly as they were drawn.
+const artwork = Object.fromEntries(Object.entries(selectIcons(loadSets(root)).icons).map(([name, icon]) => [name, { nodes: icon.nodes }]));
 
 // React for the page. The package ships CommonJS, so wrap it as one ES module that the
 // blank page maps the bare `react` import to (dist/react/* imports it that way).
@@ -37,6 +41,10 @@ const server = createServer(async (req, res) => {
   if (path === '/__react.js') {
     res.writeHead(200, { 'content-type': 'text/javascript' });
     return res.end(await reactModule());
+  }
+  if (path === '/__artwork.json') {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    return res.end(JSON.stringify(artwork));
   }
   try {
     const body = await readFile(join(root, path));
@@ -67,7 +75,7 @@ try {
     const { icons } = await import('/dist/all.js');
     const rt = await import('/dist/runtime.js');
     rt.injectStyles();
-    const data = await fetch('/data/icons.json').then((r) => r.json());
+    const data = { icons: await fetch('/__artwork.json').then((r) => r.json()) };
     const brands = (await fetch('/data/brands.json').then((r) => r.json())).brands;
     Object.assign(data.icons, brands);
     const names = Object.keys(data.icons).sort();
@@ -76,9 +84,9 @@ try {
     grid.id = 'grid';
     grid.style.cssText = `display:grid;grid-template-columns:repeat(${COLS},${CELL}px);grid-auto-rows:${CELL}px;width:${COLS * CELL}px;color:#000`;
     document.body.append(grid);
-    window.__render = (mode, frac = 0) => {
+    window.__render = (mode, frac = 0, from = 0, to = names.length) => {
       grid.replaceChildren();
-      for (const name of names) {
+      for (const name of names.slice(from, to)) {
         const cell = document.createElement('div');
         cell.style.cssText = `display:grid;place-items:center;width:${CELL}px;height:${CELL}px;overflow:hidden`;
         let svg;
@@ -125,19 +133,12 @@ try {
       }
       return count;
     };
-    window.__endMoved = () => names.filter((n, i) => grid.children[i].querySelector('svg').dataset.endPose);
-    window.__noAnim = () => names.filter((n, i) => !grid.children[i].querySelector('svg').dataset.anims);
+    // Both report on the icons rendered last, by their position in the grid.
+    window.__endMoved = () => [...grid.children].flatMap((cell, i) => (cell.querySelector('svg').dataset.endPose ? [i] : []));
+    window.__noAnim = () => [...grid.children].flatMap((cell, i) => (cell.querySelector('svg').dataset.anims ? [] : [i]));
     return names;
   }, { CELL, SIZE, COLS });
 
-  const rows = Math.ceil(names.length / COLS);
-  await page.setViewportSize({ width: COLS * CELL, height: rows * CELL });
-  const shoot = async (mode, frac) => {
-    const count = await page.evaluate(([m, f]) => window.__render(m, f), [mode, frac]);
-    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-    const buf = await page.locator('#grid').screenshot();
-    return { png: PNG.sync.read(buf), count };
-  };
   // Exact pixel difference count within one cell.
   const cellDiff = (a, b, i) => {
     const x0 = (i % COLS) * CELL;
@@ -173,36 +174,55 @@ try {
     return n;
   };
 
-  const orig = (await shoot('orig')).png;
-  const rest = (await shoot('rest')).png;
-  const end = await shoot('end');
-  const noAnim = await page.evaluate(() => window.__noAnim());
-  const endMoved = new Set(await page.evaluate(() => window.__endMoved()));
-  if (process.env.LM_DEBUG) {
-    const { writeFileSync } = await import('node:fs');
-    writeFileSync(`${process.env.LM_DEBUG}/orig.png`, PNG.sync.write(orig));
-    writeFileSync(`${process.env.LM_DEBUG}/end.png`, PNG.sync.write(end.png));
-    writeFileSync(`${process.env.LM_DEBUG}/rest.png`, PNG.sync.write(rest));
-  }
-  const mids = [];
-  for (const f of [0.08, 0.2, 0.35, 0.55]) mids.push((await shoot('mid', f)).png);
-
+  // The icons are rendered and compared a batch at a time: a single page holding every
+  // icon mid-animation is too heavy for the browser to screenshot.
+  const BATCH = 1000;
+  // A clipped page screenshot, unlike an element screenshot, does not first wait for the
+  // element to hold still. On a busy machine that wait can outlast the timeout.
+  const grab = async () => PNG.sync.read(await page.screenshot({ clip: await page.locator('#grid').boundingBox(), timeout: 120000 }));
   const restBad = [];
   let restExact = 0;
+  let animations = 0;
   const endBad = [];
   const still = [];
-  names.forEach((name, i) => {
-    const r = cellDiff(orig, rest, i);
-    if (r === 0) restExact++;
-    else restBad.push(`${name}(${r}px)`);
-    // A non-identity end transform is only allowed for symmetric turns that look identical.
-    const e = perceptual(orig, end.png, i);
-    if ((endMoved.has(name) && e > 2) || e > 12) endBad.push(`${name}(${e})`);
-    const moved = Math.max(...mids.map((m) => perceptual(orig, m, i)));
-    if (moved < 3) still.push(`${name}(${moved})`);
-  });
+  const noAnim = [];
+  for (let from = 0; from < names.length; from += BATCH) {
+    const batch = names.slice(from, from + BATCH);
+    await page.setViewportSize({ width: COLS * CELL, height: Math.ceil(batch.length / COLS) * CELL });
+    const shoot = async (mode, frac) => {
+      const count = await page.evaluate(([m, f, a, b]) => window.__render(m, f, a, b), [mode, frac, from, from + batch.length]);
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      return { png: await grab(), count };
+    };
+    const orig = (await shoot('orig')).png;
+    const rest = (await shoot('rest')).png;
+    const end = await shoot('end');
+    animations += end.count;
+    noAnim.push(...(await page.evaluate(() => window.__noAnim())).map((i) => batch[i]));
+    const endMoved = new Set((await page.evaluate(() => window.__endMoved())).map((i) => batch[i]));
+    if (process.env.LM_DEBUG) {
+      const { writeFileSync } = await import('node:fs');
+      const part = from / BATCH + 1;
+      writeFileSync(`${process.env.LM_DEBUG}/orig-${part}.png`, PNG.sync.write(orig));
+      writeFileSync(`${process.env.LM_DEBUG}/end-${part}.png`, PNG.sync.write(end.png));
+      writeFileSync(`${process.env.LM_DEBUG}/rest-${part}.png`, PNG.sync.write(rest));
+    }
+    const mids = [];
+    for (const f of [0.08, 0.2, 0.35, 0.55]) mids.push((await shoot('mid', f)).png);
 
-  console.log(`icons: ${names.length}, running animations when played: ${end.count}`);
+    batch.forEach((name, i) => {
+      const r = cellDiff(orig, rest, i);
+      if (r === 0) restExact++;
+      else restBad.push(`${name}(${r}px)`);
+      // A non-identity end transform is only allowed for symmetric turns that look identical.
+      const e = perceptual(orig, end.png, i);
+      if ((endMoved.has(name) && e > 2) || e > 12) endBad.push(`${name}(${e})`);
+      const moved = Math.max(...mids.map((m) => perceptual(orig, m, i)));
+      if (moved < 3) still.push(`${name}(${moved})`);
+    });
+  }
+
+  console.log(`icons: ${names.length}, running animations when played: ${animations}`);
   console.log(`rest pixel-identical to static artwork: ${restExact}/${names.length}`);
   console.log(`returns to rest after animation: ${names.length - endBad.length}/${names.length}`);
   console.log(`visibly moves mid-animation: ${names.length - still.length}/${names.length}`);
@@ -232,7 +252,7 @@ try {
       return import('/dist/runtime.js').then((rt) => { for (const svg of grid.querySelectorAll('svg')) rt.setState(svg, state); });
     }, [toggleNames, state, SIZE, CELL, COLS]);
     await page.waitForTimeout(900);
-    return PNG.sync.read(await page.locator('#grid').screenshot());
+    return grab();
   };
   const tOff = await toggleShot(false);
   const tOn = await toggleShot(true);

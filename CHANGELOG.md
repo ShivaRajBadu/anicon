@@ -4,6 +4,9 @@ All notable changes to this package are documented here. The project follows [Se
 
 ## Unreleased
 
+- 4,701 more outline icons, for 7,007 icons in total: 6,900 outline icons, 89 brand logos and 18 toggles. Every new icon has its own animation and passes the same browser checks.
+- Two more categories, Interface and Symbols.
+- `anicon/all` and the `<ani-icon>` web component carry every icon, so they grew with the library: about 500 kB gzipped, up from about 190 kB. Per-icon imports (`anicon`, `anicon/react`) are the same size as before.
 - Optional click sounds. Render an icon with `sound` (React prop, `createElement` / `createIcons` option, `<ani-icon sound>`, or `data-sound` on a placeholder) and it plays a sound that fits its motion when clicked: `pop`, `tick`, `ding`, `whoosh` or `rattle`, and `up` / `down` for toggles. Pass a name to pick one. The sounds are synthesised with Web Audio, so there are no audio files. Off by default.
 - `setMuted()` and `isMuted()` mute every icon sound and remember the choice in `localStorage`; an `ani-mute` event on `document` announces each change. `playSound()` plays a sound from your own code.
 

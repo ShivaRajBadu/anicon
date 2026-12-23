@@ -82,7 +82,7 @@ function spinAround(ic, els, center, deg = '360deg') {
 
 /** Clock-like: a round face with hands meeting near its centre. */
 function clock(T, ic, words) {
-  const faces = ic.sel(T, (e) => (e.tag === 'circle' || (e.w > 10 && Math.abs(e.w - e.h) < 3)) && e.w >= 10);
+  const faces = ic.sel(T, (e) => (e.round || (e.w > 10 && Math.abs(e.w - e.h) < 3)) && e.w >= 10);
   const face = faces.length ? ic.largest(faces) : -1;
   if (face === -1) return null;
   const f = ic.E[face];
@@ -187,7 +187,7 @@ function burstOut(T, ic, sign = 1) {
 }
 
 function heads(T, ic) {
-  const h = ic.sel(T, (e) => e.tag === 'circle' && !e.dot);
+  const h = ic.sel(T, (e) => e.round && !e.dot);
   if (!h.length) return [part(T, 'bounce', { amp: 0.7 })];
   return [each(ic.sortBy(h, (e) => e.cx), 'nudge', { dy: -1, amp: 0.6 })];
 }
@@ -202,12 +202,18 @@ function subject(T, ic) {
 }
 
 function sunRays(T, ic) {
-  const core = ic.sel(T, (e) => e.tag === 'circle' && e.w >= 5);
+  const core = ic.sel(T, (e) => e.round && e.w >= 5);
   const c = core.length ? ic.largest(core) : -1;
   if (c === -1) return null;
   const rays = ic.sel(T, (e) => e.straight && e.w + e.h < 5);
-  if (rays.length < 4) return [part(T, 'spin', { deg: '90deg' })];
-  const n = ic.data.nodes[c][1];
+  if (rays.length < 4) {
+    // A quarter turn suits an icon that is a sun, not a scene with a sun in one corner.
+    const b = ic.box(T);
+    const sun = ic.E[c];
+    if (Math.abs(sun.cx - b.cx) > 1.5 || Math.abs(sun.cy - b.cy) > 1.5) return null;
+    return [part(T, 'spin', { deg: '90deg' })];
+  }
+  const n = ic.E[c].tag === 'circle' ? ic.data.nodes[c][1] : ic.E[c];
   const full = rays.length >= 8;
   return [
     full ? spinAround(ic, rays, { cx: n.cx, cy: n.cy }, '90deg') : each(ic.sortBy(rays, (e) => e.cx), 'fade'),
@@ -233,11 +239,17 @@ function cloudWeather(T, ic, words) {
 
 const RULES = [
   // spinning things
-  [['loader', 'refresh', 'rotate', 'iteration', 'recycle', 'repeat', 'sync', 'fan', 'atom', 'orbit', 'aperture', 'ferris', 'life', 'pinwheel', 'disc', 'vinyl', 'dharmachakra', 'radiation', 'biohazard', 'loader-circle', 'cog', 'settings', 'dashed', 'blend', 'asterisk', 'circle-dashed'],
+  [['loader', 'refresh', 'reload', 'rotate', 'iteration', 'recycle', 'repeat', 'sync', 'fan', 'atom', 'orbit', 'aperture', 'ferris', 'life', 'pinwheel', 'disc', 'vinyl', 'dharmachakra', 'radiation', 'biohazard', 'loader-circle', 'cog', 'settings', 'dashed', 'blend', 'asterisk', 'circle-dashed'],
     (T, ic, w) => {
       if (w.includes('settings') && ic.words.includes('2')) return null;
       if (w.includes('dashed')) {
-        if (ic.name.startsWith('circle-dashed') || ic.name === 'loader-circle') return [part(T, 'spin')];
+        if (ic.name.startsWith('circle-dashed') || ic.name === 'loader-circle') {
+          // The ring turns. What it holds (a number, a sign) stays upright.
+          const b = ic.box(T);
+          const held = ic.sel(T, (e) => e.x1 >= b.x1 + 4 && e.x2 <= b.x2 - 4 && e.y1 >= b.y1 + 4 && e.y2 <= b.y2 - 4);
+          if (!held.length) return [part(T, 'spin')];
+          return [part(ic.rest(T, held), 'spin'), part(held, 'pop', { amp: 0.6 })];
+        }
         return null;
       }
       const ccw = w.includes('ccw') || w.includes('undo');
@@ -289,7 +301,7 @@ const RULES = [
     return lid(T, ic) || [part(T, 'bounce')];
   }],
   [['lock', 'unlock', 'padlock'], (T, ic, w) => {
-    const bodies = ic.sel(T, (e) => e.tag === 'rect');
+    const bodies = ic.sel(T, (e) => e.box);
     const body = bodies.length ? ic.largest(bodies) : -1;
     if (body === -1) return [part(T, 'shake')];
     const shackle = ic.sel(T, (e) => e.y2 <= ic.E[body].y1 + 0.6 && e.i !== body);
@@ -390,7 +402,7 @@ const RULES = [
     return [each(rings, 'nudge', { dy: -1, amp: 0.6 }), each(ic.sortBy(inner, (e) => e.cy * 10 + e.cx), 'appear', { delay: '80ms' })];
   }],
   [['user', 'users', 'person', 'contact', 'baby', 'accessibility', 'standing', 'person-standing'], (T, ic) => heads(T, ic)],
-  [['smile', 'frown', 'laugh', 'meh', 'angry', 'annoyed', 'face', 'smile-plus'], (T, ic) => {
+  [['smile', 'frown', 'laugh', 'meh', 'angry', 'annoyed', 'face', 'mood', 'smile-plus'], (T, ic) => {
     const c = ic.container(T);
     const features = c === -1 ? T : ic.inside(c, T);
     return [each(ic.sortBy(features, (e) => e.cy), 'bounce', { amp: 0.5 })];
@@ -413,23 +425,23 @@ const RULES = [
     if (w.includes('coins')) return [each(ic.sortBy(T, (e) => -e.cy), 'bounce', { amp: 0.6 })];
     return [part(subject(T, ic), 'flip')];
   }],
-  [['credit', 'wallet', 'banknote', 'receipt', 'hand-coins', 'landmark'], (T, ic, w) => [part(T, w.includes('credit') ? 'slide' : w.includes('banknote') ? 'wiggle' : 'bounce', { dx: 1, dist: '4px', amp: 0.7 })]],
+  [['credit', 'wallet', 'banknote', 'cash', 'receipt', 'hand-coins', 'landmark'], (T, ic, w) => [part(T, w.includes('credit') ? 'slide' : w.includes('banknote') || w.includes('cash') ? 'wiggle' : 'bounce', { dx: 1, dist: '4px', amp: 0.7 })]],
   [['pin', 'map-pin', 'pin-off', 'location'], whole('bounce')],
-  [['globe', 'earth'], (T, ic) => {
+  [['globe', 'earth', 'world'], (T, ic) => {
     const c = ic.container(T);
     if (c === -1) return [part(T, 'wiggle')];
     return [part(ic.inside(c, T), 'flip')];
   }],
-  [['map', 'route', 'signpost', 'milestone', 'waypoints', 'spline', 'git', 'workflow', 'network', 'merge', 'split', 'fingerprint', 'infinity', 'signature', 'squiggle', 'tangent', 'spiral', 'brush-cleaning', 'cable', 'lasso'], (T, ic) => [each(T, 'draw')]],
-  [['image', 'images', 'gallery-horizontal', 'wallpaper', 'frame'], (T, ic) => {
+  [['map', 'route', 'signpost', 'milestone', 'waypoints', 'spline', 'git', 'workflow', 'network', 'merge', 'split', 'fingerprint', 'infinity', 'signature', 'squiggle', 'tangent', 'spiral', 'brush-cleaning', 'cable', 'lasso', 'logic'], (T, ic) => [each(T, 'draw')]],
+  [['image', 'images', 'photo', 'gallery-horizontal', 'wallpaper', 'frame'], (T, ic) => {
     const c = ic.container(T);
     if (c === -1) return [part(T, 'pop')];
     const inner = ic.inside(c, T);
-    const sun = ic.sel(inner, (e) => e.tag === 'circle');
+    const sun = ic.sel(inner, (e) => e.round);
     return [part(sun, 'rise'), each(ic.rest(inner, sun), 'draw', { delay: '80ms' })];
   }],
   [['camera', 'webcam', 'cctv', 'video', 'camcorder', 'projector', 'film', 'clapperboard'], (T, ic, w) => {
-    const lens = ic.sel(T, (e) => e.tag === 'circle' && !e.dot);
+    const lens = ic.sel(T, (e) => e.round && !e.dot);
     if (w.includes('clapperboard')) return lid(T, ic, '-14deg') || [part(T, 'pop')];
     if (lens.length) return [part(lens, 'zoom', { s: '.75' }), part(ic.rest(T, lens), 'pop', { amp: 0.3 })];
     return [part(T, 'pop')];
@@ -458,8 +470,8 @@ const RULES = [
     const inner = ic.inside(c, T);
     return inner.length ? [each(inner, 'draw')] : [part(T, 'pop', { amp: 0.6 })];
   }],
-  [['smartphone', 'phone', 'phone-call'], (T, ic, w) => {
-    if (w.includes('smartphone')) return [part(T, 'wiggle', { amp: 0.6 })];
+  [['smartphone', 'mobile', 'phone', 'phone-call'], (T, ic, w) => {
+    if (w.includes('smartphone') || w.includes('mobile')) return [part(T, 'wiggle', { amp: 0.6 })];
     const handset = ic.largest(T);
     const rest = ic.rest(T, [handset]);
     return [part([handset], 'wiggle', { amp: 1.2 }), each(ic.sortBy(rest, (e) => e.area), 'fade', { delay: '80ms' })];
@@ -502,19 +514,19 @@ const RULES = [
     return [part(T, 'shake', { amp: 0.8 })];
   }],
   [['toggle'], (T, ic, w) => {
-    const knob = ic.sel(T, (e) => e.tag === 'circle');
+    const knob = ic.sel(T, (e) => e.round);
     return [part(knob, 'slide', { dx: w.includes('right') ? 1 : -1, dist: '6px' })];
   }],
   [['sliders', 'settings', 'equalizer', 'adjustments'], (T, ic) => {
-    const knobs = ic.sel(T, (e) => (e.straight && e.w + e.h <= 4.5) || e.tag === 'circle');
+    const knobs = ic.sel(T, (e) => (e.straight && e.w + e.h <= 4.5) || e.round);
     if (!knobs.length) return null;
     return knobs.map((i, n) => {
       const e = ic.E[i];
-      const horizontalTrack = e.h > e.w || e.tag === 'circle';
+      const horizontalTrack = e.h > e.w || e.round;
       return part([i], 'nudge', horizontalTrack ? { dx: n % 2 ? -1 : 1, amp: 0.8 } : { dy: n % 2 ? -1 : 1, amp: 0.8 });
     });
   }],
-  [['grid', 'layout', 'columns', 'panel', 'panels', 'table', 'app', 'blocks', 'boxes', 'squares', 'layout-grid', 'gallery-vertical', 'dashboard', 'component'], (T, ic) => {
+  [['grid', 'layout', 'columns', 'panel', 'panels', 'table', 'app', 'blocks', 'boxes', 'squares', 'layout-grid', 'gallery-vertical', 'dashboard', 'component', 'border'], (T, ic) => {
     const c = ic.container(T);
     const cells = c === -1 ? T : ic.inside(c, T);
     if (!cells.length) return [part(T, 'pop')];
@@ -527,7 +539,10 @@ const RULES = [
     return steam.length ? [each(ic.sortBy(steam, (e) => e.cx), 'float', { amp: 1 }), part([body], 'pop', { amp: 0.2 })] : [part(T, 'jelly')];
   }],
   [['wine', 'beer', 'martini', 'glass', 'cocktail', 'champagne', 'milk', 'bottle', 'can'], whole('sway', { amp: 1.1 })],
-  [['music', 'note', 'headphones', 'headset', 'piano', 'guitar', 'drum', 'drumstick', 'mic', 'radio-receiver', 'boombox', 'speaker'], (T, ic, w) => [part(T, w.includes('mic') ? 'wiggle' : 'bounce', { amp: w.includes('mic') ? 0.6 : 0.8 })]],
+  [['music', 'note', 'headphones', 'headset', 'piano', 'guitar', 'drum', 'drumstick', 'mic', 'microphone', 'radio-receiver', 'boombox', 'speaker'], (T, ic, w) => {
+    const mic = w.includes('mic') || w.includes('microphone');
+    return [part(T, mic ? 'wiggle' : 'bounce', { amp: mic ? 0.6 : 0.8 })];
+  }],
   [['message', 'messages', 'quote', 'speech', 'chat'], (T, ic) => {
     const c = ic.container(T);
     const inner = c === -1 ? [] : ic.inside(c, T);
@@ -535,12 +550,12 @@ const RULES = [
     if (inner.length) return [each(inner, 'draw')];
     return [part(T, 'pop', { o: '0% 100%' })];
   }],
-  [['lightbulb', 'lamp', 'flashlight', 'lantern', 'lamp-ceiling', 'lamp-desk'], (T, ic, w) => [part(T, w.includes('ceiling') ? 'swing' : w.includes('lightbulb') ? 'flash' : 'sway', { amp: 0.7 })]],
+  [['lightbulb', 'bulb', 'lamp', 'flashlight', 'lantern', 'lamp-ceiling', 'lamp-desk'], (T, ic, w) => [part(T, w.includes('ceiling') ? 'swing' : w.includes('lightbulb') || w.includes('bulb') ? 'flash' : 'sway', { amp: 0.7 })]],
   [['power', 'plug', 'unplug', 'cable', 'zap-off'], drawAll],
   [['dice', 'dices', 'die'], whole('roll')],
   [['gamepad', 'joystick', 'controller', 'swords', 'sword', 'drill', 'vibrate', 'magnet'], whole('shake')],
   [['puzzle', 'brain', 'bot', 'ghost', 'skull', 'alien', 'balloon', 'kite', 'feather', 'cloud-fog', 'parachute', 'blimp'], (T, ic, w) => {
-    if (w.includes('bot')) {
+    if (w.includes('bot') || w.includes('robot')) {
       const eyes = ic.sel(T, (e) => e.straight && e.w < 0.5 && e.h <= 2.5);
       return [part(ic.rest(T, eyes), 'bounce', { amp: 0.5 }), part(eyes, 'blink')];
     }
@@ -559,7 +574,7 @@ const RULES = [
   }],
   [['pizza', 'apple', 'cherry', 'banana', 'carrot', 'cookie', 'croissant', 'sandwich', 'ice', 'cake', 'candy', 'lollipop', 'popcorn', 'grape', 'citrus', 'dessert', 'donut', 'hamburger', 'burger', 'salad', 'nut', 'bean', 'beef', 'ham', 'drumstick', 'egg-fried', 'cake-slice', 'cupcake', 'utensils', 'chef'], whole('jelly')],
   [['house', 'home', 'building', 'castle', 'church', 'hotel', 'store', 'warehouse', 'factory', 'tent', 'hospital', 'university', 'school', 'landmark', 'fence', 'hut'], whole('jelly')],
-  [['thermometer', 'gauge', 'speed', 'heater', 'air-vent'], whole('wiggle')],
+  [['thermometer', 'temperature', 'gauge', 'speed', 'heater', 'air-vent'], whole('wiggle')],
   [['syringe', 'pill', 'pills', 'tablets', 'bandage', 'stethoscope', 'hospital', 'ambulance', 'cross', 'heart-pulse', 'hand-heart', 'dna', 'microscope', 'test-tube', 'flask', 'beaker', 'atom', 'virus', 'bacteria', 'germ', 'tooth', 'bone', 'brain-circuit'], (T, ic, w) => {
     if (w.includes('dna')) return [part(T, 'flip')];
     if (w.includes('flask') || w.includes('test') || w.includes('beaker')) return [part(T, 'sway')];
@@ -568,7 +583,7 @@ const RULES = [
   }],
   [['qr', 'barcode', 'scan-barcode', 'scan-line', 'scan-qr-code'], (T, ic) => [each(ic.sortBy(T, (e) => e.cx + e.cy), 'appear')]],
   [['palette', 'swatch', 'paint', 'paintbucket', 'paint-bucket', 'spray', 'roller'], (T, ic) => {
-    const dots = ic.sel(T, (e) => e.dot || (e.tag === 'circle' && e.w < 4));
+    const dots = ic.sel(T, (e) => e.dot || (e.round && e.w < 4));
     return dots.length ? [each(dots, 'appear')] : [part(T, 'sway')];
   }],
   [['save', 'floppy'], whole('press')],
@@ -589,12 +604,30 @@ const RULES = [
 const RULE_INDEX = new Map();
 RULES.forEach(([words], i) => words.forEach((w) => { if (!RULE_INDEX.has(w)) RULE_INDEX.set(w, []); RULE_INDEX.get(w).push(i); }));
 
+// A rule's word can sit in a name that means something else: a baseball hat is not a ball
+// and toilet paper is not a paper plane. Next to one of these words, the word starts no rule.
+const NOT_WITH = {
+  ball: ['christmas', 'crystal', 'wrecking'],
+  baseball: ['hat'],
+  football: ['goal'],
+  tennis: ['racket'],
+  life: ['jacket'],
+  fan: ['handheld'],
+  disc: ['slot', 'golf'],
+  bus: ['topology'],
+  drop: ['drag'],
+  paper: ['toilet'],
+};
+
 /** Try the semantic rules for a word list on element set T. */
 function semantic(words, T, ic) {
   const compounds = [];
   for (let i = 0; i < words.length - 1; i++) compounds.push(`${words[i]}-${words[i + 1]}`);
   const candidates = new Set();
-  for (const w of [...compounds, ...words]) for (const r of RULE_INDEX.get(w) || []) candidates.add(r);
+  for (const w of [...compounds, ...words]) {
+    if (NOT_WITH[w]?.some((other) => ic.words.includes(other))) continue;
+    for (const r of RULE_INDEX.get(w) || []) candidates.add(r);
+  }
   for (const r of [...candidates].sort((a, b) => a - b)) {
     const out = RULES[r][1](T, ic, words);
     const parts = out && out.filter(Boolean).filter((p) => p.els.length);
@@ -675,12 +708,15 @@ function baseMotion(ic, base, rest) {
   return semantic([base.split('-')[0]], rest, ic);
 }
 
-const CACHE = new Map();
+// Results are kept per icon pool: two sets can each have an icon of the same name.
+const CACHE = new WeakMap();
 
 export function analyze(name, data, all) {
-  if (CACHE.has(name)) return CACHE.get(name);
+  let cache = CACHE.get(all);
+  if (!cache) CACHE.set(all, cache = new Map());
+  if (cache.has(name)) return cache.get(name);
   const result = analyzeUncached(name, data, all);
-  CACHE.set(name, result);
+  cache.set(name, result);
   return result;
 }
 
@@ -783,7 +819,7 @@ function analyzeUncached(name, data, all) {
         parts.push(each(dots, 'appear', { delay: p.vars.delay }));
       }
     }
-    if (p.anim === 'spin' && els.every((e) => e.dot || e.tag === 'circle' || (e.tag === 'ellipse' && Math.abs(e.w - e.h) < 0.1))) {
+    if (p.anim === 'spin' && els.every((e) => e.dot || e.round || (e.tag === 'ellipse' && Math.abs(e.w - e.h) < 0.1))) {
       p.anim = 'pop';
       p.vars = {};
     }
