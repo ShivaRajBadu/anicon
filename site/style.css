@@ -60,7 +60,7 @@ code, pre, kbd { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospac
 .search:focus-within { border-color: var(--ink); }
 .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; }
 .search kbd { font-size: 12px; border: 1px solid var(--line); border-radius: 5px; padding: 0 6px; }
-select, .seg, .slider, .swatch { height: 40px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink); font: inherit; font-size: 14px; }
+select, .seg, .slider, .swatch, .mute { height: 40px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink); font: inherit; font-size: 14px; }
 select { padding: 0 10px; max-width: 220px; }
 .seg { display: inline-flex; padding: 3px; gap: 2px; }
 .seg button { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13px; padding: 0 12px; border-radius: 7px; cursor: pointer; }
@@ -73,6 +73,9 @@ select { padding: 0 10px; max-width: 220px; }
 .swatch input::-webkit-color-swatch-wrapper { padding: 0; }
 .swatch input::-webkit-color-swatch { border: 1px solid var(--line); border-radius: 50%; }
 .swatch input::-moz-color-swatch { border: 1px solid var(--line); border-radius: 50%; }
+.mute { width: 40px; padding: 0; display: grid; place-items: center; cursor: pointer; }
+.mute:hover { border-color: var(--ink); }
+.mute[aria-pressed="true"] { color: var(--muted); }
 
 .pills { display: flex; gap: 6px; padding: 0 0 12px; overflow-x: auto; scrollbar-width: none; }
 .pill { flex: none; height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }

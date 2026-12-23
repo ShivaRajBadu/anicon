@@ -2,6 +2,11 @@
 
 All notable changes to this package are documented here. The project follows [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- Optional click sounds. Render an icon with `sound` (React prop, `createElement` / `createIcons` option, `<ani-icon sound>`, or `data-sound` on a placeholder) and it plays a sound that fits its motion when clicked: `pop`, `tick`, `ding`, `whoosh` or `rattle`, and `up` / `down` for toggles. Pass a name to pick one. The sounds are synthesised with Web Audio, so there are no audio files. Off by default.
+- `setMuted()` and `isMuted()` mute every icon sound and remember the choice in `localStorage`; an `ani-mute` event on `document` announces each change. `playSound()` plays a sound from your own code.
+
 ## 1.0.0 (2026-12-18)
 
 First npm release.

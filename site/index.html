@@ -50,6 +50,7 @@
         <label class="slider" title="Stroke width"><span>Stroke</span><input id="stroke" type="range" min="1" max="3" step="0.25" value="2"><output id="stroke-out">2</output></label>
         <label class="slider" title="Animation speed"><span>Speed</span><input id="speed" type="range" min="0.5" max="2" step="0.1" value="1"><output id="speed-out">1×</output></label>
         <label class="swatch" title="Colour"><input id="color" type="color" value="#18181b"></label>
+        <button class="mute" id="mute" type="button" aria-pressed="false" aria-label="Mute icon sounds"></button>
       </div>
       <div class="wrap pills" id="pills"></div>
     </section>
@@ -105,6 +106,15 @@ document.body.append(
 .ani { --ani-stagger: 40ms; }     /* sequence gap */
 &lt;svg data-ani-trigger="none"&gt;     /* static */</code></pre>
           <p>Respects <code>prefers-reduced-motion</code>.</p>
+        </article>
+        <article>
+          <h3>Click sounds</h3>
+<pre><code>&lt;Bell sound /&gt;            // rings when clicked
+&lt;ani-icon name="bell" sound&gt;&lt;/ani-icon&gt;
+
+import { setMuted } from 'anicon';
+setMuted(true);           // mute them all, remembered</code></pre>
+          <p>Off unless you add <code>sound</code>. Each icon gets a sound that fits its motion, made in the browser with no audio files. The speaker button in the toolbar mutes this page.</p>
         </article>
       </div>
     </section>

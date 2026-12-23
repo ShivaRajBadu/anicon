@@ -23,7 +23,8 @@ Pure SVG + CSS. No animation library. About 1 kB per icon.
 - **One of the largest free, MIT-licensed animated icon sets.** It has 2,199 outline icons, 89 brand logos and 18 two-state toggles, and every icon has its own animation.
 - **Animations that fit the icon.** Bells ring, trash lids lift, locks click open, clock hands sweep, Wi-Fi waves fill in, chart bars grow, paper planes fly off and come back, and arrows nudge the way they point.
 - **Toggle icons** switch between two states: menu ↔ close, play ↔ pause, light ↔ dark, copy ↔ copied, like, save, mute and more.
-- **Tiny and fast.** It is plain SVG with CSS keyframes, with no Lottie, no Motion/Framer and no runtime. A standalone icon is about 1 kB gzipped and the shared runtime is about 4.7 kB. Only `transform`, `opacity` and `stroke-dashoffset` are animated, so there is no layout work.
+- **Optional click sounds.** Add `sound` and a clicked icon dings, pops, ticks or whooshes to match its motion. The sounds are synthesised in the browser, so there are no audio files, and one call mutes them all. Off by default.
+- **Tiny and fast.** It is plain SVG with CSS keyframes, with no Lottie, no Motion/Framer and no runtime. A standalone icon is about 1 kB gzipped and the shared runtime is about 6.9 kB. Only `transform`, `opacity` and `stroke-dashoffset` are animated, so there is no layout work.
 - **Works everywhere.** React, plain JavaScript, a no-build web component, or SVG pasted straight into HTML, Webflow or WordPress.
 - **Looks like a normal icon at rest.** Every icon renders pixel-identically to its static artwork until it animates, and always returns to that pose afterwards.
 - **Accessible.** Icons are `aria-hidden` by default. Inside an `ani-trigger` button or link they also play on keyboard focus, and they respect `prefers-reduced-motion`.
@@ -31,7 +32,7 @@ Pure SVG + CSS. No animation library. About 1 kB per icon.
 
 ## Contents
 
-[Install](#install) · [React](#react) · [Toggle icons](#toggle-icons) · [Brand icons](#brand-icons) · [Vanilla JS](#vanilla-js) · [Web component](#web-component-no-build-step) · [Plain SVG](#plain-svg) · [API](#api) · [Customise](#customise) · [How it works](#how-the-animations-are-made) · [FAQ](#faq) · [Development](#development) · [License](#license)
+[Install](#install) · [React](#react) · [Toggle icons](#toggle-icons) · [Brand icons](#brand-icons) · [Vanilla JS](#vanilla-js) · [Web component](#web-component-no-build-step) · [Plain SVG](#plain-svg) · [Click sounds](#click-sounds) · [API](#api) · [Customise](#customise) · [How it works](#how-the-animations-are-made) · [FAQ](#faq) · [Development](#development) · [License](#license)
 
 ## Install
 
@@ -40,7 +41,7 @@ npm i anicon
 # or: pnpm add anicon · yarn add anicon · bun add anicon
 ```
 
-Zero runtime dependencies and TypeScript types included. Every icon is its own ES module, so bundlers ship only the icons you import (one React icon plus the shared runtime is about 13 kB minified, before gzip). React is an optional peer dependency.
+Zero runtime dependencies and TypeScript types included. Every icon is its own ES module, so bundlers ship only the icons you import (one React icon plus the shared runtime is about 16 kB minified, before gzip). React is an optional peer dependency.
 
 | Import | What you get |
 | --- | --- |
@@ -174,6 +175,64 @@ Every file in [`icons/`](icons) is a standalone SVG with its animation embedded 
 
 Keep the SVG inline. An SVG inside an `<img>` tag can't respond to the mouse.
 
+## Click sounds
+
+Any icon can make a sound when it is clicked. Sound is off by default, so nothing changes until you add `sound`:
+
+```jsx
+import { Bell, Send, MenuToggle } from 'anicon/react';
+
+<Bell sound />          {/* dings when clicked */}
+<Send sound />          {/* whooshes */}
+<MenuToggle sound />    {/* goes up when it opens, down when it closes */}
+<Bell sound="pop" />    {/* or pick a sound yourself */}
+```
+
+```js
+createElement(Bell, { sound: true });   // vanilla
+createIcons({ icons, sound: true });    // every placeholder, or one: <i data-anicon="bell" data-sound></i>
+```
+
+```html
+<ani-icon name="bell" sound></ani-icon>
+```
+
+Each icon gets the sound that fits its motion:
+
+| Sound | Plays for |
+| --- | --- |
+| `tick` | arrows, pens, charts, cursors and other small, precise moves |
+| `ding` | bells and sparkles |
+| `whoosh` | icons that spin, flip, fly, drive or slide |
+| `rattle` | icons that shake or wiggle |
+| `pop` | everything else: icons that pop, bounce, sway or appear |
+| `up` / `down` | toggle icons, when they switch on / off |
+
+The sounds are synthesised in the browser with the Web Audio API, so there are no audio files to download. They play on click only, never on hover.
+
+### Mute
+
+`setMuted(true)` silences every icon at once. The choice is saved in `localStorage` (key `anicon-muted`), so a visitor who mutes stays muted on the next visit.
+
+```jsx
+import { useEffect, useState } from 'react';
+import { VolumeToggle, isMuted, setMuted } from 'anicon/react';
+
+function MuteButton() {
+  const [muted, setMutedState] = useState(false);
+  useEffect(() => setMutedState(isMuted()), []);
+  return (
+    <button aria-label="Mute sounds" aria-pressed={muted} onClick={() => setMutedState(setMuted(!muted))}>
+      <VolumeToggle on={muted} />
+    </button>
+  );
+}
+```
+
+Each change also fires an `ani-mute` event on `document` with `detail.muted`. To play a sound from your own code, for example when a whole button is clicked rather than the icon inside it, call `playSound('pop')` or `playSound(svg)`.
+
+Sound needs JavaScript: SVG and CSS have no way to play audio, so the standalone files in `icons/` stay silent.
+
 ## API
 
 | Prop / option | Values | Default |
@@ -184,10 +243,11 @@ Keep the SVG inline. An SVG inside an `<img>` tag can't respond to the mouse.
 | `absoluteStrokeWidth` | keep the stroke width constant when scaling | `false` |
 | `trigger` | `hover` (also replays on click) · `click` · `loop` · `none` | `hover` |
 | `duration` | ms number or CSS time, the base duration | `600ms` |
+| `sound` | `true` for the icon's own click sound, or a sound name | off |
 | `on` / `defaultOn` / `onToggle` | toggle icons (React) | |
 | `state` | toggle icons: `'on'` / `'off'` (vanilla, web component) | `off` |
 
-Runtime helpers: `play(svg)`, `stop(svg)`, `setState(svg, on)`, `getState(svg)`, `toSvg(icon, opts)`, `createElement(icon, opts)`, `createIcons({ icons })`.
+Runtime helpers: `play(svg)`, `stop(svg)`, `setState(svg, on)`, `getState(svg)`, `playSound(nameOrSvg)`, `setMuted(muted)`, `isMuted()`, `toSvg(icon, opts)`, `createElement(icon, opts)`, `createIcons({ icons })`.
 
 ## Customise
 
@@ -228,6 +288,7 @@ All motion comes from 39 keyframe presets ([`src/presets.mjs`](src/presets.mjs))
 - each one **returns exactly to rest** after its animation (checked numerically on transform, opacity and dash offset),
 - each one **visibly moves** partway through its animation,
 - each toggle **switches on and back** cleanly, and click fires `ani-toggle`,
+- click sounds are **rendered and measured**: silent unless an icon opts in, silent when muted, and toggles rise when switched on and fall when switched off,
 - the string renderer, the DOM renderer, the web component and React SSR all produce the same markup.
 
 ## FAQ
@@ -236,7 +297,10 @@ All motion comes from 39 keyframe presets ([`src/presets.mjs`](src/presets.mjs))
 Yes. The library is MIT licensed, and the icon artwork comes under permissive open-source licenses (see [licenses/](licenses/ARTWORK.txt)). Brand logos are trademarks of their owners, so follow each brand's guidelines.
 
 **Do I need Lottie, Framer Motion or GSAP?**<br>
-No. The animations are CSS keyframes inside the SVG, and the optional JavaScript only adds click replay and toggling.
+No. The animations are CSS keyframes inside the SVG, and the optional JavaScript only adds click replay, toggling and click sounds.
+
+**Can an SVG file play a sound on its own?**<br>
+No. SVG and CSS cannot play audio, so sound always takes JavaScript. Use the React components, `createElement` or `<ani-icon>` with `sound`; the standalone SVG files animate but stay silent.
 
 **Does it work with Next.js, Vite, Astro, Vue or Svelte?**<br>
 Yes. Use the React components in React frameworks. Anywhere else, use the `<ani-icon>` web component, the vanilla `createElement`, or pasted SVG.

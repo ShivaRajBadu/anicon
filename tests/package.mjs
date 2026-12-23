@@ -32,12 +32,12 @@ try {
 
   // 3. Runtime use from Node (ESM)
   writeFileSync(join(work, 'use.mjs'), `
-import { Bell, MenuToggle, toSvg } from 'anicon';
+import { Bell, MenuToggle, toSvg, playSound, setMuted, isMuted } from 'anicon';
 import bell from 'anicon/icons/bell';
 import { icons } from 'anicon/all';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Bell as RBell, MenuToggle as RMenu, BrandGithub } from 'anicon/react';
+import { Bell as RBell, MenuToggle as RMenu, BrandGithub, playSound as rPlaySound, setMuted as rSetMuted } from 'anicon/react';
 import RBell2 from 'anicon/react/icons/bell';
 const out = {
   core: toSvg(Bell).startsWith('<svg') && toSvg(Bell).includes('ani-icon-bell'),
@@ -48,6 +48,9 @@ const out = {
   reactSubpath: RBell2 === RBell,
   reactToggle: renderToStaticMarkup(h(RMenu, { on: true })).includes('data-state="on"'),
   brand: renderToStaticMarkup(h(BrandGithub)).includes('fill="currentColor"'),
+  sound: toSvg(Bell, { sound: true }).includes('data-ani-sound="ding"') && !toSvg(Bell).includes('data-ani-sound'),
+  reactSound: renderToStaticMarkup(h(RBell, { sound: true })).includes('data-ani-sound="ding"'),
+  soundHelpers: playSound === rPlaySound && setMuted === rSetMuted && isMuted() === false,
   resolves: ['anicon/css', 'anicon/svg/bell.svg', 'anicon/manifest.json', 'anicon/package.json'].every((s) => import.meta.resolve(s)),
 };
 console.log(JSON.stringify(out));
@@ -59,19 +62,25 @@ console.log(JSON.stringify(out));
 
   // 4. TypeScript (bundler and node16 resolution, strict)
   writeFileSync(join(work, 'app.tsx'), `
-import { Bell, toSvg, type AniconData } from 'anicon';
+import { Bell, toSvg, playSound, setMuted, isMuted, soundFor, type AniconData, type SoundName } from 'anicon';
 import bell from 'anicon/icons/bell';
-import { Bell as RBell, MenuToggle, play, type AniconProps } from 'anicon/react';
+import { Bell as RBell, MenuToggle, play, setMuted as rSetMuted, type AniconProps } from 'anicon/react';
 import Heart from 'anicon/react/icons/heart';
 const d: AniconData = bell;
-const s: string = toSvg(Bell, { trigger: 'loop', size: 32 });
+const s: string = toSvg(Bell, { trigger: 'loop', size: 32, sound: true });
 const p: AniconProps = { size: 24, trigger: 'hover' };
+const name: SoundName | 'toggle' = soundFor(bell);
+const muted: boolean = setMuted(!isMuted());
+playSound('ding');
+playSound(name, true);
 export const App = () => (<>
-  <RBell {...p} strokeWidth={1.5} ref={(el) => { void play(el); }} />
-  <MenuToggle on={true} onToggle={(on: boolean) => console.log(on)} />
-  <Heart color="red" />
+  <RBell {...p} strokeWidth={1.5} sound ref={(el) => { void play(el); playSound(el); }} />
+  <MenuToggle on={true} sound="toggle" onToggle={(on: boolean) => console.log(on, rSetMuted(on))} />
+  <Heart color="red" sound="pop" />
+  {/* @ts-expect-error unknown sound names are rejected */}
+  <Heart sound="nope" />
 </>);
-void d; void s;
+void d; void s; void muted;
 `);
   for (const [moduleResolution, module] of [['bundler', 'esnext'], ['node16', 'node16']]) {
     try {

@@ -1,5 +1,5 @@
 import { icons } from './dist/all.js';
-import { createElement, toSvg, play, setState, injectStyles } from './dist/runtime.js';
+import { createElement, toSvg, play, setState, injectStyles, playSound, soundFor, isMuted, setMuted } from './dist/runtime.js';
 
 injectStyles();
 const $ = (s) => document.querySelector(s);
@@ -25,8 +25,9 @@ for (const name of ['bell', 'menu-toggle', 'trash', 'lock-open', 'wifi', 'heart-
   const b = document.createElement('button');
   b.className = 'hero-icon ani-trigger';
   b.title = name;
-  b.append(createElement(icons[name], { size: 30, click: false }));
-  b.addEventListener('click', () => openDetail(name));
+  const svg = createElement(icons[name], { size: 30, click: false, sound: true });
+  b.append(svg);
+  b.addEventListener('click', () => { playSound(svg); openDetail(name); });
   $('#hero-row').append(b);
 }
 // Play the hero icons one after another, with a rest between rounds.
@@ -75,7 +76,7 @@ const cards = manifest.icons.map((meta) => {
   card.className = 'card ani-trigger';
   card.dataset.name = meta.name;
   card.title = `${meta.name} · ${meta.motion}`;
-  const svg = createElement(icons[meta.name], { size: 28, click: false });
+  const svg = createElement(icons[meta.name], { size: 28, click: false, sound: true });
   const label = document.createElement('span');
   label.className = 'card-name';
   label.textContent = meta.name;
@@ -83,7 +84,8 @@ const cards = manifest.icons.map((meta) => {
   const toggle = !!icons[meta.name].toggle;
   card.addEventListener('click', (e) => {
     // Toggles switch state on click; shift-click opens their code.
-    if (toggle && !e.shiftKey && e.detail !== 0) return void setState(svg);
+    if (toggle && !e.shiftKey && e.detail !== 0) return void playSound(svg, setState(svg));
+    playSound(svg);
     if (state.trigger !== 'loop') play(svg);
     if (state.trigger === 'click' && !e.shiftKey && e.detail !== 0) return;
     clearTimeout(card._t);
@@ -138,6 +140,22 @@ document.addEventListener('keydown', (e) => {
   if (e.key === '/' && document.activeElement !== $('#q')) { e.preventDefault(); $('#q').focus(); }
 });
 
+// Sound: the icons on this page play their click sound; this button mutes them all.
+// The runtime remembers the choice, so it also holds on the next visit.
+const muteButton = $('#mute');
+const muteIcon = createElement(icons['volume-toggle'], { size: 18, click: false, state: isMuted() });
+muteButton.append(muteIcon);
+function showMuted(muted) {
+  setState(muteIcon, muted);
+  muteButton.setAttribute('aria-pressed', String(muted));
+  muteButton.title = muted ? 'Icon sounds are off' : 'Icon sounds are on';
+}
+showMuted(isMuted());
+muteButton.addEventListener('click', () => {
+  showMuted(setMuted());
+  playSound('up'); // confirms the sound is back; silent when this click muted it
+});
+
 // Detail dialog with copyable code.
 const dialog = $('#detail');
 let current = null;
@@ -162,9 +180,9 @@ function openDetail(name) {
   const meta = manifest.icons.find((i) => i.name === name);
   const stage = $('#detail-stage');
   const toggle = !!icons[name].toggle;
-  stage.replaceChildren(createElement(icons[name], { size: 96, strokeWidth: state.stroke, trigger: toggle ? undefined : state.trigger === 'click' ? 'click' : 'loop' }));
+  stage.replaceChildren(createElement(icons[name], { size: 96, strokeWidth: state.stroke, sound: true, trigger: toggle ? undefined : state.trigger === 'click' ? 'click' : 'loop' }));
   $('#detail-name').textContent = meta.title || name;
-  $('#detail-meta').textContent = [toggle ? 'toggle: click the icon to switch' : `motion: ${meta.motion}`, meta.title ? name : '', meta.categories.join(', '), meta.aliases.length ? `aliases: ${meta.aliases.join(', ')}` : ''].filter(Boolean).join(' · ');
+  $('#detail-meta').textContent = [toggle ? 'toggle: click the icon to switch' : `motion: ${meta.motion}`, `sound: ${toggle ? 'up / down' : soundFor(icons[name])}`, meta.title ? name : '', meta.categories.join(', '), meta.aliases.length ? `aliases: ${meta.aliases.join(', ')}` : ''].filter(Boolean).join(' · ');
   const blob = new Blob([snippets.svg(name)], { type: 'image/svg+xml' });
   const a = $('#download');
   if (a.href) URL.revokeObjectURL(a.href);

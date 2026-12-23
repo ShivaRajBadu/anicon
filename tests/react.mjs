@@ -29,6 +29,22 @@ const toggled = renderToStaticMarkup(h(Icons.MenuToggle, { on: true }));
 if (!toggled.includes('data-state="on"') || !toggled.includes('data-ani-toggle')) failures.push(`toggle: controlled on not rendered: ${toggled.slice(0, 200)}`);
 const brand = renderToStaticMarkup(h(Icons.BrandGithub, { color: 'red' }));
 if (!brand.includes('fill="red"') || !brand.includes('stroke="none"')) failures.push(`brand colour: ${brand.slice(0, 200)}`);
+
+// Click sounds are opt-in: the prop becomes data-ani-sound and never reaches the DOM as `sound`.
+const sounds = [h(Icons.Bell), h(Icons.Bell, { sound: true }), h(Icons.Bell, { sound: 'pop' }), h(Icons.MenuToggle, { sound: true })].map((el) => {
+  const markup = renderToStaticMarkup(el);
+  return `${markup.match(/data-ani-sound="([^"]*)"/)?.[1] ?? 'none'}${/\ssound=/.test(markup) ? ' (leaked)' : ''}`;
+});
+if (sounds.join() !== 'none,ding,pop,toggle') failures.push(`sound prop: ${sounds.join()}`);
+if (!Core.toSvg(Core.Bell, { sound: true }).includes('data-ani-sound="ding"') || Core.toSvg(Core.Bell).includes('data-ani-sound')) failures.push('sound option: toSvg');
+// Without a browser the sound helpers are harmless no-ops.
+try {
+  Core.playSound('pop');
+  Icons.playSound('ding');
+  if (Core.isMuted() !== false || Core.setMuted(true) !== true || Icons.isMuted() !== true || Core.setMuted(false) !== false) failures.push('mute state outside the browser');
+} catch (e) {
+  failures.push(`sound helpers threw outside the browser: ${e.message}`);
+}
 console.log(`React exports: ${Object.keys(Icons).length}`);
 if (failures.length) {
   console.error(failures.join('\n'));

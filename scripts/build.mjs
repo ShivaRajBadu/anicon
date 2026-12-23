@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Analyse every icon, then generate:
 //   icons/<name>.svg          standalone animated SVGs (embedded <style>, hover to play)
-//   dist/runtime.js           renderer + click replay + style injection
+//   dist/runtime.js           renderer + click replay + click sounds + style injection
 //   dist/icons/<name>.js      one ES module per icon (tree-shakeable)
 //   dist/index.js             named exports (Bell, ArrowRight …) + runtime
 //   dist/all.js               { icons } map of every icon and alias (CDN / web component)
@@ -121,7 +121,7 @@ for (const [file, id] of reactDisplay) {
   write(join(dist, 'react', 'icons', `${file}.js`), `'use client';\nimport { createReactIcon } from '../create.js';\nimport icon from '../../icons/${file}.js';\nconst Icon = /*#__PURE__*/ createReactIcon(icon, '${id}');\nexport default Icon;\n`);
 }
 const reactExports = [...exportNames].map(([id, file]) => `export { default as ${id} } from './icons/${file}.js';`);
-write(join(dist, 'react', 'index.js'), `'use client';\n${banner}export { createReactIcon, play, stop } from './create.js';\nexport { setState, getState } from '../runtime.js';\n${reactExports.join('\n')}\n`);
+write(join(dist, 'react', 'index.js'), `'use client';\n${banner}export { createReactIcon, play, stop } from './create.js';\nexport { setState, getState, playSound, isMuted, setMuted } from '../runtime.js';\n${reactExports.join('\n')}\n`);
 
 // ---- web component -------------------------------------------------------
 cpSync(join(root, 'src', 'element.js'), join(dist, 'element.js'));
@@ -129,7 +129,8 @@ cpSync(join(root, 'src', 'element.js'), join(dist, 'element.js'));
 // ---- types -----------------------------------------------------------------
 const iconType = `export interface AniconData { name: string; motion: string; toggle?: boolean; root?: Record<string, string>; tree: [string, Record<string, string | number>, any[]?][] }
 export type Trigger = 'hover' | 'click' | 'loop' | 'none';
-export interface RenderOptions { size?: number | string; color?: string; strokeWidth?: number | string; absoluteStrokeWidth?: boolean; trigger?: Trigger; duration?: number | string; class?: string; state?: boolean | 'on' | 'off'; standalone?: boolean }
+export type SoundName = 'pop' | 'tick' | 'ding' | 'whoosh' | 'rattle' | 'up' | 'down';
+export interface RenderOptions { size?: number | string; color?: string; strokeWidth?: number | string; absoluteStrokeWidth?: boolean; trigger?: Trigger; duration?: number | string; class?: string; state?: boolean | 'on' | 'off'; sound?: boolean | SoundName | 'toggle'; standalone?: boolean }
 export declare const css: string;
 export declare function injectStyles(doc?: Document): void;
 export declare function toSvg(icon: AniconData, opts?: RenderOptions): string;
@@ -141,19 +142,26 @@ export declare function bindClick(svg: SVGSVGElement, opts?: { managed?: boolean
 export declare function isToggle(svg: Element | null): boolean;
 export declare function getState(svg: Element | null): boolean;
 export declare function setState(svg: Element | null, on?: boolean): boolean;
+export declare function soundFor(icon: AniconData): SoundName | 'toggle';
+export declare function playSound(target?: SoundName | 'toggle' | Element | null, on?: boolean): void;
+export declare function isMuted(): boolean;
+export declare function setMuted(muted?: boolean): boolean;
 `;
 write(join(dist, 'runtime.d.ts'), iconType);
 write(join(dist, 'index.d.ts'), `export * from './runtime.js';\nimport type { AniconData } from './runtime.js';\n${[...exportNames.keys()].map((id) => `export declare const ${id}: AniconData;`).join('\n')}\n`);
 write(join(dist, 'all.d.ts'), `import type { AniconData } from './runtime.js';\nexport declare const icons: Record<string, AniconData>;\nexport default icons;\n`);
 write(join(dist, 'react', 'index.d.ts'), `import type { ForwardRefExoticComponent, RefAttributes, SVGProps } from 'react';
-import type { AniconData, Trigger } from '../runtime.js';
-export interface AniconProps extends Omit<SVGProps<SVGSVGElement>, 'ref' | 'onToggle'> { size?: number | string; color?: string; strokeWidth?: number | string; absoluteStrokeWidth?: boolean; trigger?: Trigger; duration?: number | string; on?: boolean; defaultOn?: boolean; onToggle?: (on: boolean) => void }
+import type { AniconData, SoundName, Trigger } from '../runtime.js';
+export interface AniconProps extends Omit<SVGProps<SVGSVGElement>, 'ref' | 'onToggle'> { size?: number | string; color?: string; strokeWidth?: number | string; absoluteStrokeWidth?: boolean; trigger?: Trigger; duration?: number | string; sound?: boolean | SoundName | 'toggle'; on?: boolean; defaultOn?: boolean; onToggle?: (on: boolean) => void }
 export type AniconComponent = ForwardRefExoticComponent<AniconProps & RefAttributes<SVGSVGElement>>;
 export declare function createReactIcon(icon: AniconData, displayName: string): AniconComponent;
 export declare function play(svg: Element | null): Promise<void>;
 export declare function stop(svg: Element | null): void;
 export declare function setState(svg: Element | null, on?: boolean): boolean;
 export declare function getState(svg: Element | null): boolean;
+export declare function playSound(target?: SoundName | 'toggle' | Element | null, on?: boolean): void;
+export declare function isMuted(): boolean;
+export declare function setMuted(muted?: boolean): boolean;
 ${[...exportNames.keys()].map((id) => `export declare const ${id}: AniconComponent;`).join('\n')}
 `);
 write(join(dist, 'icon.d.ts'), `import type { AniconData } from './runtime.js';\ndeclare const icon: AniconData;\nexport default icon;\n`);

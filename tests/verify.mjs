@@ -4,6 +4,7 @@
 //   2. end:    after the animation finishes, the icon is back at its resting pose
 //   3. motion: mid-animation frames visibly differ from rest (every icon really moves)
 //   4. runtime: React SSR + vanilla createElement + <ani-icon> produce the same markup
+//   5. sound:  click sounds are opt-in, mutable, and toggles go up when switching on
 // Usage: node tests/verify.mjs   (exit code 1 on any failure)
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -14,11 +15,28 @@ import { PNG } from 'pngjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const TYPES = { '.js': 'text/javascript', '.json': 'application/json', '.html': 'text/html', '.css': 'text/css', '.svg': 'image/svg+xml' };
+
+// React for the page. The package ships CommonJS, so wrap it as one ES module that the
+// blank page maps the bare `react` import to (dist/react/* imports it that way).
+async function reactModule() {
+  const files = { react: 'react/cjs/react.development.js', scheduler: 'scheduler/cjs/scheduler.development.js', 'react-dom': 'react-dom/cjs/react-dom.development.js', 'react-dom/client': 'react-dom/cjs/react-dom-client.development.js' };
+  const defs = await Promise.all(Object.entries(files).map(async ([name, file]) => `${JSON.stringify(name)}:function(module,exports,require){${await readFile(join(root, 'node_modules', file), 'utf8')}\n}`));
+  const names = Object.keys(await import('react')).filter((k) => k !== 'default' && /^[A-Za-z_$][\w$]*$/.test(k));
+  return `const process={env:{NODE_ENV:'development'}};const __defs={${defs.join(',')}};const __loaded={};
+function __require(name){if(!__loaded[name]){const module=__loaded[name]={exports:{}};__defs[name](module,module.exports,__require);}return __loaded[name].exports}
+const __React=__require('react');export default __React;export const {${names.join(',')}}=__React;
+export const createRoot=__require('react-dom/client').createRoot;`;
+}
+
 const server = createServer(async (req, res) => {
   const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   if (path === '/__blank') {
     res.writeHead(200, { 'content-type': 'text/html' });
-    return res.end('<!doctype html><meta charset="utf-8"><body style="margin:0;background:#fff">');
+    return res.end('<!doctype html><meta charset="utf-8"><script type="importmap">{"imports":{"react":"/__react.js"}}</script><body style="margin:0;background:#fff">');
+  }
+  if (path === '/__react.js') {
+    res.writeHead(200, { 'content-type': 'text/javascript' });
+    return res.end(await reactModule());
   }
   try {
     const body = await readFile(join(root, path));
@@ -277,6 +295,162 @@ try {
   if (parity.mismatched.length) failures.push(`renderer mismatch: ${parity.mismatched.join(', ')}`);
   if (!parity.clickRunning) failures.push('click did not start an animation');
   if (!parity.loopIterations.length || parity.loopIterations.some((n) => n !== Infinity)) failures.push('loop trigger is not infinite');
+
+  // Click sounds. A stand-in for the audio device records what each click plays, so these
+  // checks read the real samples: `null` when nothing played, else level, length and pitch.
+  const sound = await page.evaluate(async () => {
+    const { icons } = await import('/dist/all.js');
+    const rt = await import('/dist/runtime.js');
+    await import('/dist/element.js');
+    const React = await import('react');
+    const RealAudioContext = window.AudioContext;
+    const made = [];
+    const wakers = [];
+    let blocked = false; // true: behave like a browser that holds audio until a gesture
+    window.AudioContext = class extends OfflineAudioContext {
+      constructor() { super(1, 48000, 48000); this.awake = !blocked; made.push(this); }
+      get state() { return super.state === 'closed' ? 'closed' : this.awake ? 'running' : 'suspended'; }
+      resume() { return this.awake ? Promise.resolve() : new Promise((done) => wakers.push(() => { this.awake = true; done(); })); }
+    };
+    const pitch = (d, from, to) => {
+      let crossings = 0;
+      for (let i = from + 1; i < to; i++) if (d[i - 1] < 0 !== d[i] < 0) crossings++;
+      return Math.round(crossings / 2 / ((to - from) / 48000));
+    };
+    const heard = async (action) => {
+      await action();
+      const ctx = made.pop();
+      if (!ctx) return null;
+      const d = (await ctx.startRendering()).getChannelData(0);
+      let peak = 0;
+      let first = -1;
+      let last = 0;
+      for (let i = 0; i < d.length; i++) {
+        const a = Math.abs(d[i]);
+        if (a > peak) peak = a;
+        if (a > 1e-3) { if (first < 0) first = i; last = i; }
+      }
+      if (first < 0) return { peak, start: 0, ms: 0, hz: [0, 0], tail: 0 };
+      const win = Math.min(1440, (last - first) >> 1);
+      const tail = d.subarray(43200).reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+      return { peak: +peak.toFixed(3), start: +(first / 48).toFixed(1), ms: Math.round(last / 48), hz: [pitch(d, first, first + win), pitch(d, last - win, last)], tail };
+    };
+    const click = (el) => el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    const until = async (test) => { for (let i = 0; !test(); i++) { if (i > 300) throw new Error(`timed out waiting for ${test}`); await new Promise((r) => setTimeout(r, 10)); } };
+    const out = { named: {}, wrongSound: [] };
+
+    // Every sound renders, and every icon has one.
+    const names = ['pop', 'tick', 'ding', 'whoosh', 'rattle', 'up', 'down'];
+    for (const name of names) out.named[name] = await heard(() => rt.playSound(name));
+    out.unknown = await heard(() => { rt.playSound('nope'); rt.playSound('constructor'); rt.playSound(null); });
+    for (const [name, icon] of Object.entries(icons)) if (![...names, 'toggle'].includes(rt.soundFor(icon))) out.wrongSound.push(name);
+    out.bellSound = rt.soundFor(icons.bell);
+
+    // Opt-in per icon; a static icon stays silent.
+    out.attrs = [rt.createElement(icons.bell), rt.createElement(icons.bell, { sound: true }), rt.createElement(icons.bell, { sound: 'tick' }), rt.createElement(icons['menu-toggle'], { sound: true })].map((svg) => svg.getAttribute('data-ani-sound'));
+    out.silentByDefault = await heard(() => click(rt.createElement(icons.bell)));
+    out.optedIn = await heard(() => click(rt.createElement(icons.bell, { sound: true })));
+    out.picked = await heard(() => click(rt.createElement(icons.bell, { sound: 'tick' })));
+    out.staticIcon = await heard(() => click(rt.createElement(icons.bell, { sound: true, trigger: 'none' })));
+
+    // A toggle goes up when it switches on and down when it switches off.
+    const menu = rt.createElement(icons['menu-toggle'], { sound: true });
+    out.toggleOn = await heard(() => click(menu));
+    out.toggleOff = await heard(() => click(menu));
+
+    // Mute silences everything, is announced, and is remembered for the next page load.
+    const announced = [];
+    document.addEventListener('ani-mute', (e) => announced.push(e.detail.muted));
+    rt.setMuted(true);
+    out.muted = { state: rt.isMuted(), stored: localStorage.getItem('anicon-muted'), click: await heard(() => click(rt.createElement(icons.bell, { sound: true }))), named: await heard(() => rt.playSound('pop')) };
+    out.nextLoad = (await import('/dist/runtime.js?next-page-load')).isMuted();
+    rt.setMuted(false);
+    out.unmuted = { state: rt.isMuted(), stored: localStorage.getItem('anicon-muted'), click: await heard(() => click(rt.createElement(icons.bell, { sound: true }))) };
+    out.announced = announced;
+
+    // Web component and placeholders.
+    const el = document.createElement('ani-icon');
+    el.setAttribute('name', 'bell');
+    el.setAttribute('sound', '');
+    document.body.append(el);
+    const holder = document.createElement('div');
+    holder.innerHTML = '<i data-anicon="bell" data-sound></i><i data-anicon="bell"></i>';
+    document.body.append(holder);
+    rt.createIcons({ icons, root: holder });
+    out.element = { attr: el.firstElementChild.getAttribute('data-ani-sound'), click: await heard(() => click(el.firstElementChild)), placeholders: [...holder.children].map((svg) => svg.getAttribute('data-ani-sound')) };
+    el.setAttribute('sound', 'pop');
+    out.element.changed = el.firstElementChild.getAttribute('data-ani-sound');
+
+    // React components, rendered in the page.
+    const { default: Bell } = await import('/dist/react/icons/bell.js');
+    const { default: MenuToggle } = await import('/dist/react/icons/menu-toggle.js');
+    const mount = async (element) => {
+      const host = document.body.appendChild(document.createElement('div'));
+      React.createRoot(host).render(element);
+      await until(() => host.firstElementChild);
+      return host.firstElementChild;
+    };
+    const rBell = await mount(React.createElement(Bell, { sound: true }));
+    const rQuiet = await mount(React.createElement(Bell));
+    const rMenu = await mount(React.createElement(MenuToggle, { sound: true }));
+    const rHeldOn = await mount(React.createElement(MenuToggle, { sound: true, on: true }));
+    out.react = { attr: rBell.getAttribute('data-ani-sound'), leaked: rBell.hasAttribute('sound'), click: await heard(() => click(rBell)), quiet: await heard(() => click(rQuiet)) };
+    out.react.toggleOn = await heard(() => click(rMenu));
+    await until(() => rMenu.getAttribute('data-state') === 'on');
+    out.react.toggleOff = await heard(() => click(rMenu));
+    out.react.controlledOff = await heard(() => click(rHeldOn)); // shown on, so the click asks for off
+
+    // Sounds asked for while the browser still blocks audio must not all fire once it wakes.
+    blocked = true;
+    out.afterBlock = await heard(async () => {
+      for (let i = 0; i < 3; i++) rt.playSound('pop');
+      await new Promise((r) => setTimeout(r, 650));
+      rt.playSound('tick'); // asked just before audio wakes: this one should play
+      wakers.splice(0).forEach((wake) => wake());
+      await new Promise((r) => setTimeout(r, 0));
+    });
+
+    // Leave a real audio device and one sounding icon for a trusted click.
+    window.AudioContext = class extends RealAudioContext {
+      constructor() { super(); window.__audio = { ctx: this, voices: 0 }; }
+      createGain() { window.__audio.voices++; return super.createGain(); }
+    };
+    const live = rt.createElement(icons.bell, { size: 40, sound: true });
+    live.id = 'live-sound';
+    live.style.cssText = 'position:fixed;left:0;top:0;z-index:9;background:#fff';
+    document.body.append(live);
+    return out;
+  });
+  await page.click('#live-sound');
+  sound.device = await page.evaluate(() => (window.__audio ? { state: window.__audio.ctx.state, voices: window.__audio.voices } : null));
+
+  const good = (h) => h && h.peak >= 0.05 && h.peak <= 0.5 && h.start <= 5 && h.ms <= 700 && h.tail < 1e-4;
+  const rises = (h) => good(h) && h.hz[1] > h.hz[0] * 1.2;
+  const falls = (h) => good(h) && h.hz[1] < h.hz[0] * 0.8;
+  const soundBad = [];
+  let soundChecks = 0;
+  const expect = (ok, what, got) => { soundChecks++; if (!ok) soundBad.push(`${what}: ${JSON.stringify(got)}`); };
+  for (const [name, h] of Object.entries(sound.named)) expect(good(h), `"${name}" should be a short, clean sound`, h);
+  expect(rises(sound.named.up) && falls(sound.named.down), 'up should rise and down should fall', [sound.named.up, sound.named.down]);
+  expect(sound.unknown === null, 'unknown sound names stay silent', sound.unknown);
+  expect(!sound.wrongSound.length && sound.bellSound === 'ding', 'every icon has a sound and bells ding', [sound.wrongSound.slice(0, 5), sound.bellSound]);
+  expect(JSON.stringify(sound.attrs) === '[null,"ding","tick","toggle"]', 'data-ani-sound follows the sound option', sound.attrs);
+  expect(sound.silentByDefault === null && sound.staticIcon === null, 'icons are silent unless they opt in, and static icons always', [sound.silentByDefault, sound.staticIcon]);
+  expect(good(sound.optedIn) && good(sound.picked) && sound.picked.ms < sound.optedIn.ms, 'an icon with sound plays it on click, and a picked sound replaces its own', [sound.optedIn, sound.picked]);
+  expect(rises(sound.toggleOn) && falls(sound.toggleOff), 'a toggle goes up when switched on and down when switched off', [sound.toggleOn, sound.toggleOff]);
+  expect(sound.muted.state === true && sound.muted.stored === '1' && sound.muted.click === null && sound.muted.named === null && sound.nextLoad === true, 'mute silences every sound and is remembered', [sound.muted, sound.nextLoad]);
+  expect(sound.unmuted.state === false && sound.unmuted.stored === null && good(sound.unmuted.click), 'unmute brings the sound back', sound.unmuted);
+  expect(JSON.stringify(sound.announced) === '[true,false]', 'ani-mute announces each change', sound.announced);
+  expect(sound.element.attr === 'ding' && good(sound.element.click) && sound.element.changed === 'pop' && JSON.stringify(sound.element.placeholders) === '["ding",null]', '<ani-icon sound> and data-sound placeholders', sound.element);
+  expect(sound.react.attr === 'ding' && !sound.react.leaked && good(sound.react.click) && sound.react.quiet === null, 'React: sound prop', sound.react);
+  expect(rises(sound.react.toggleOn) && falls(sound.react.toggleOff) && falls(sound.react.controlledOff), 'React: toggles go up when switched on and down when switched off', sound.react);
+  expect(good(sound.afterBlock) && sound.afterBlock.ms < 60, 'sounds requested while audio was blocked are dropped, not played late', sound.afterBlock);
+  // How a machine without a sound card (CI) starts its audio device is not ours to assert:
+  // require only that a trusted click reaches a live one.
+  expect(sound.device && sound.device.state !== 'closed', 'a real click reaches the audio device', sound.device);
+  console.log(`click sounds: ${Object.entries(sound.named).map(([name, h]) => `${name} ${h ? `${h.ms}ms` : 'silent'}`).join(', ')}`);
+  console.log(`click sound behaviours: ${soundChecks - soundBad.length}/${soundChecks}; audio device on a real click: ${JSON.stringify(sound.device)}`);
+  if (soundBad.length) failures.push(...soundBad.map((s) => `sound: ${s}`));
   if (errors.length) failures.push(`browser errors: ${errors.join(' | ')}`);
 } finally {
   await browser?.close();
