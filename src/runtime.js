@@ -1,6 +1,6 @@
 // anicon runtime: render animated icons as SVG strings or DOM nodes,
 // inject the shared stylesheet, replay animations on click, switch toggle icons
-// and play optional click sounds.
+// and play optional click sounds (the sounds themselves load on demand from sounds.js).
 // Works in browsers and in Node (string rendering only).
 
 const CSS = '__ANI_CSS__';
@@ -32,19 +32,11 @@ export function injectStyles(doc = typeof document !== 'undefined' ? document : 
 
 const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
-// The click sound that suits each motion; a motion that is not listed pops.
-const SOUND_MOTIONS = {
-  ding: 'ring twinkle',
-  whoosh: 'spin roll flip flip-y through drive slide drift flicker',
-  rattle: 'shake wiggle',
-  tick: 'draw nudge write grow-x grow-y press tap zoom fall blink flash',
-};
-
 /**
  * The sound an icon makes when rendered with `sound: true`: a sound name, or 'toggle'
  * for toggle icons (up when switching on, down when switching off).
  */
-export const soundFor = (icon) => (icon.toggle ? 'toggle' : Object.keys(SOUND_MOTIONS).find((s) => SOUND_MOTIONS[s].split(' ').includes(icon.motion)) || 'pop');
+export const soundFor = (icon) => (icon.toggle ? 'toggle' : icon.sound || 'pop');
 
 /** Root <svg> attributes for an icon and render options. */
 export function rootAttributes(icon, opts = {}) {
@@ -139,22 +131,27 @@ export function setState(svg, on = !getState(svg)) {
 
 // ---- click sounds --------------------------------------------------------
 // Off by default: an icon makes a sound on click only when it is rendered with `sound`.
-// The sounds are synthesised with Web Audio, so there are no audio files to load.
-// A voice is [wave, start Hz, end Hz, seconds, peak gain, delay, attack]; 'noise' is
-// white noise through a band-pass filter that sweeps between the two pitches.
-const SOUNDS = {
-  __proto__: null,
-  pop: [['sine', 600, 250, 0.12, 0.22]],
-  tick: [['triangle', 1500, 1100, 0.03, 0.12]],
-  ding: [['sine', 1320, 1320, 0.6, 0.13], ['sine', 2640, 2640, 0.25, 0.05], ['sine', 3960, 3960, 0.12, 0.025]],
-  whoosh: [['noise', 500, 4000, 0.26, 0.45, 0, 0.06]],
-  rattle: [['triangle', 720, 720, 0.04, 0.12], ['triangle', 600, 600, 0.04, 0.12, 0.045], ['triangle', 720, 720, 0.04, 0.12, 0.09], ['triangle', 600, 600, 0.04, 0.12, 0.135]],
-  up: [['sine', 520, 520, 0.09, 0.16], ['sine', 780, 780, 0.13, 0.16, 0.075]],
-  down: [['sine', 780, 780, 0.09, 0.16], ['sine', 520, 520, 0.13, 0.16, 0.075]],
-};
+// The sounds are synthesised with Web Audio, so there are no audio files to load. The
+// synthesiser and the sounds live in sounds.js, which is fetched the first time an icon
+// asks for sound, so a page without sound never loads it.
 const MUTE_KEY = 'anicon-muted';
 let muted; // read from storage the first time it is needed
-let audio; // one shared AudioContext, created by the first sound
+let sounds; // the sounds module, once it has loaded
+let loading; // its import, while that is under way
+
+/**
+ * Fetch the sounds ahead of the first click. Icons rendered with `sound` do this
+ * themselves; call it when you only use playSound() and want the first one on time.
+ */
+export function loadSounds() {
+  if (!loading) {
+    loading = (typeof window === 'undefined' ? Promise.resolve() : import('./sounds.js')).then(
+      (module) => { sounds = module; },
+      () => { loading = undefined; }, // offline or blocked: stay silent and try again next time
+    );
+  }
+  return loading;
+}
 
 /** Has the visitor muted the icon sounds? The choice is remembered in localStorage. */
 export function isMuted() {
@@ -184,66 +181,21 @@ export function setMuted(on = !isMuted()) {
   return muted;
 }
 
-function voice(ctx, [wave, from, to, seconds, peak, delay = 0, attack = 0.004], now) {
-  const t = now + delay;
-  const end = t + seconds;
-  // Quick rise, natural decay, then down to true silence so the source can stop cleanly.
-  const gain = ctx.createGain();
-  gain.gain.setValueAtTime(0, t);
-  gain.gain.linearRampToValueAtTime(peak, t + attack);
-  gain.gain.exponentialRampToValueAtTime(0.001, end);
-  gain.gain.linearRampToValueAtTime(0, end + 0.01);
-  gain.connect(ctx.destination);
-  let source;
-  if (wave === 'noise') {
-    const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * (seconds + 0.05)), ctx.sampleRate);
-    const samples = buffer.getChannelData(0);
-    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
-    source = ctx.createBufferSource();
-    source.buffer = buffer;
-    const band = ctx.createBiquadFilter();
-    band.type = 'bandpass';
-    band.frequency.setValueAtTime(from, t);
-    band.frequency.exponentialRampToValueAtTime(to, end);
-    source.connect(band);
-    band.connect(gain);
-  } else {
-    source = ctx.createOscillator();
-    source.type = wave;
-    source.frequency.setValueAtTime(from, t);
-    if (to !== from) source.frequency.exponentialRampToValueAtTime(to, end);
-    source.connect(gain);
-  }
-  source.start(t);
-  source.stop(end + 0.02);
-}
-
 /**
- * Play a sound by name ('pop', 'tick', 'ding', 'whoosh', 'rattle', 'up', 'down'), or the
- * sound of an icon element that was rendered with `sound`. For a toggle icon `on` picks
- * up or down (default: the icon's current state). Silent when muted, and it never throws.
+ * Play a sound by name ('pop', 'ding', 'whoosh', 'coin' …), or the sound of an icon
+ * element that was rendered with `sound`. For a toggle icon `on` picks up or down
+ * (default: the icon's current state). Silent when muted, and it never throws.
  */
 export function playSound(target = 'pop', on) {
   const el = target && target.getAttribute ? target : null;
   let name = el ? el.getAttribute('data-ani-sound') : target;
   if (name === 'toggle') name = (on ?? (el ? getState(el) : true)) ? 'up' : 'down';
-  const voices = SOUNDS[name];
-  if (!voices || isMuted()) return;
-  try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!audio || audio.state === 'closed') audio = new AudioCtx();
-    const ctx = audio;
-    const start = () => voices.forEach((v) => voice(ctx, v, ctx.currentTime));
-    if (ctx.state === 'running') start();
-    else {
-      // Browsers hold audio back until the visitor has interacted with the page. Start
-      // when the context wakes up, unless that is so late the sound would come from nowhere.
-      const asked = Date.now();
-      ctx.resume().then(() => Date.now() - asked < 500 && start()).catch(() => {});
-    }
-  } catch {
-    // No Web Audio here (Node, a very old browser, no audio device): stay silent.
-  }
+  if (!name || isMuted() || typeof window === 'undefined') return;
+  if (sounds) return void sounds.play(name);
+  // The sounds are still on their way. Play when they arrive, unless that is so late
+  // the sound would come from nowhere.
+  const asked = Date.now();
+  loadSounds().then(() => sounds && Date.now() - asked < 500 && sounds.play(name));
 }
 
 /**
@@ -254,6 +206,7 @@ export function playSound(target = 'pop', on) {
 export function bindClick(svg, { managed = false } = {}) {
   if (svg.__aniBound) return svg;
   svg.__aniBound = true;
+  if (svg.hasAttribute('data-ani-sound')) loadSounds();
   svg.addEventListener('click', () => {
     const t = svg.getAttribute('data-ani-trigger');
     if (t === 'none') return;
@@ -273,6 +226,7 @@ export function createElement(icon, opts = {}) {
   injectStyles(doc);
   const svg = build(doc, ['svg', rootAttributes(icon, opts), icon.tree]);
   if (opts.attrs) for (const [k, v] of Object.entries(opts.attrs)) svg.setAttribute(k, v);
+  if (opts.sound) loadSounds();
   return opts.click === false ? svg : bindClick(svg);
 }
 

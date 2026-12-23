@@ -23,8 +23,8 @@ Pure SVG + CSS. No animation library. About 1 kB per icon.
 - **One of the largest free, MIT-licensed animated icon sets.** It has 6,900 outline icons, 89 brand logos and 18 two-state toggles, and every icon has its own animation.
 - **Animations that fit the icon.** Bells ring, trash lids lift, locks click open, clock hands sweep, Wi-Fi waves fill in, chart bars grow, paper planes fly off and come back, and arrows nudge the way they point.
 - **Toggle icons** switch between two states: menu ↔ close, play ↔ pause, light ↔ dark, copy ↔ copied, like, save, mute and more.
-- **Optional click sounds.** Add `sound` and a clicked icon dings, pops, ticks or whooshes to match its motion. The sounds are synthesised in the browser, so there are no audio files, and one call mutes them all. Off by default.
-- **Tiny and fast.** It is plain SVG with CSS keyframes, with no Lottie, no Motion/Framer and no runtime. A standalone icon is about 1 kB gzipped and the shared runtime is about 6.9 kB. Only `transform`, `opacity` and `stroke-dashoffset` are animated, so there is no layout work.
+- **Optional click sounds.** Add `sound` and a clicked icon sounds like what it shows: a bell dings, a camera clicks its shutter, a coin chimes, a pen scribbles. There are 35 sounds, all synthesised in the browser, so there are no audio files, and one call mutes them all. Off by default.
+- **Tiny and fast.** It is plain SVG with CSS keyframes, with no Lottie, no Motion/Framer and no runtime. A standalone icon is about 1 kB gzipped and the shared runtime is about 6 kB. Only `transform`, `opacity` and `stroke-dashoffset` are animated, so there is no layout work.
 - **Works everywhere.** React, plain JavaScript, a no-build web component, or SVG pasted straight into HTML, Webflow or WordPress.
 - **Looks like a normal icon at rest.** Every icon renders pixel-identically to its static artwork until it animates, and always returns to that pose afterwards.
 - **Accessible.** Icons are `aria-hidden` by default. Inside an `ani-trigger` button or link they also play on keyboard focus, and they respect `prefers-reduced-motion`.
@@ -180,12 +180,13 @@ Keep the SVG inline. An SVG inside an `<img>` tag can't respond to the mouse.
 Any icon can make a sound when it is clicked. Sound is off by default, so nothing changes until you add `sound`:
 
 ```jsx
-import { Bell, Send, MenuToggle } from 'anicon/react';
+import { Bell, Camera, Send, MenuToggle } from 'anicon/react';
 
 <Bell sound />          {/* dings when clicked */}
+<Camera sound />        {/* clicks its shutter */}
 <Send sound />          {/* whooshes */}
 <MenuToggle sound />    {/* goes up when it opens, down when it closes */}
-<Bell sound="pop" />    {/* or pick a sound yourself */}
+<Bell sound="coin" />   {/* or pick a sound yourself */}
 ```
 
 ```js
@@ -197,18 +198,37 @@ createIcons({ icons, sound: true });    // every placeholder, or one: <i data-an
 <ani-icon name="bell" sound></ani-icon>
 ```
 
-Each icon gets the sound that fits its motion:
+Each icon sounds like what it shows. A word in its name decides:
 
 | Sound | Plays for |
 | --- | --- |
-| `tick` | arrows, pens, charts, cursors and other small, precise moves |
-| `ding` | bells and sparkles |
+| `ding` · `ring` | bells · phones and alarms |
+| `shutter` | cameras and photos |
+| `coin` | coins, currencies, cash and wallets |
+| `paper` · `scribble` | files, books and mail · pens, pencils and brushes |
+| `message` | messages and chat bubbles |
+| `lock` · `unlock` | locks and keys · open locks |
+| `success` · `alert` | checks · warnings |
+| `beat` · `sparkle` · `zap` · `drop` | hearts · stars and sparkles · bolts and plugs · water |
+| `ticktock` · `ratchet` · `click` | clocks · cogs and tools · mice, switches and lamps |
+| `horn` · `boing` · `pluck` · `clink` · `knock` | vehicles · balls · music · glasses and bottles · hammers and doors |
+| `beep` · `blip` · `chirp` · `trash` · `swoop` | scanners · bots and chips · birds · trash cans · downloads |
+| `down` | icons that show something switched off, such as `bell-off` |
+
+An icon with no sound of its own takes the one that fits its motion:
+
+| Sound | Plays for |
+| --- | --- |
+| `tick` | arrows, charts, text and other small, precise moves |
 | `whoosh` | icons that spin, flip, fly, drive or slide |
 | `rattle` | icons that shake or wiggle |
-| `pop` | everything else: icons that pop, bounce, sway or appear |
+| `wobble` | icons that sway, swing or squash |
+| `pop` | everything else |
 | `up` / `down` | toggle icons, when they switch on / off |
 
 The sounds are synthesised in the browser with the Web Audio API, so there are no audio files to download. They play on click only, never on hover.
+
+The sounds are a separate file of about 3 kB (minified and gzipped) that the browser fetches the first time an icon is rendered with `sound`. A page that never uses sound never loads it. If you only call `playSound()` yourself, call `loadSounds()` first so the first sound plays on time.
 
 ### Mute
 
@@ -247,7 +267,7 @@ Sound needs JavaScript: SVG and CSS have no way to play audio, so the standalone
 | `on` / `defaultOn` / `onToggle` | toggle icons (React) | |
 | `state` | toggle icons: `'on'` / `'off'` (vanilla, web component) | `off` |
 
-Runtime helpers: `play(svg)`, `stop(svg)`, `setState(svg, on)`, `getState(svg)`, `playSound(nameOrSvg)`, `setMuted(muted)`, `isMuted()`, `toSvg(icon, opts)`, `createElement(icon, opts)`, `createIcons({ icons })`.
+Runtime helpers: `play(svg)`, `stop(svg)`, `setState(svg, on)`, `getState(svg)`, `playSound(nameOrSvg)`, `loadSounds()`, `setMuted(muted)`, `isMuted()`, `toSvg(icon, opts)`, `createElement(icon, opts)`, `createIcons({ icons })`.
 
 ## Customise
 
@@ -288,7 +308,7 @@ All motion comes from 39 keyframe presets ([`src/presets.mjs`](src/presets.mjs))
 - each one **returns exactly to rest** after its animation (checked numerically on transform, opacity and dash offset),
 - each one **visibly moves** partway through its animation,
 - each toggle **switches on and back** cleanly, and click fires `ani-toggle`,
-- click sounds are **rendered and measured**: silent unless an icon opts in, silent when muted, and toggles rise when switched on and fall when switched off,
+- click sounds are **rendered and measured**: every one of the 35 is short and clean, they are fetched only when an icon asks for sound, silent unless an icon opts in, silent when muted, and toggles rise when switched on and fall when switched off,
 - the string renderer, the DOM renderer, the web component and React SSR all produce the same markup.
 
 ## FAQ

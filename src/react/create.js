@@ -1,6 +1,6 @@
 // React bindings: every icon is a component that renders the animated SVG.
 import * as React from 'react';
-import { injectStyles, play, playSound, rootAttributes } from '../runtime.js';
+import { injectStyles, loadSounds, play, playSound, rootAttributes } from '../runtime.js';
 
 const h = React.createElement;
 const useInsert = React.useInsertionEffect || React.useLayoutEffect;
@@ -41,6 +41,8 @@ export function createReactIcon(icon, displayName) {
     ref,
   ) {
     useInsert(() => injectStyles(), []);
+    // Fetch the sounds ahead of the first click.
+    React.useEffect(() => { if (sound) loadSounds(); }, [sound]);
     const [inner, setInner] = React.useState(defaultOn);
     const current = on ?? inner;
     const attrs = rootAttributes(icon, { size, color, strokeWidth, absoluteStrokeWidth, trigger, duration, sound, class: className, state: icon.toggle ? current : undefined });

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Analyse every icon, then generate:
 //   icons/<name>.svg          standalone animated SVGs (embedded <style>, hover to play)
-//   dist/runtime.js           renderer + click replay + click sounds + style injection
+//   dist/runtime.js           renderer + click replay + style injection
+//   dist/sounds.js            the click sounds, loaded by the runtime on demand
 //   dist/icons/<name>.js      one ES module per icon (tree-shakeable)
 //   dist/index.js             named exports (Bell, ArrowRight …) + runtime
 //   dist/all.js               { icons } map of every icon and alias (CDN / web component)
@@ -18,6 +19,8 @@ import { CORE_CSS, fullCss, presetCss } from '../src/presets.mjs';
 import { BRANDS } from '../src/brands.mjs';
 import { TOGGLES, buildToggles } from '../src/toggles.mjs';
 import { loadSets, selectIcons } from '../src/artwork.mjs';
+import { soundOf } from '../src/soundfor.mjs';
+import { names as soundNames } from '../src/sounds.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 // The outline icons: every set in data/, minus what an earlier set already has.
@@ -40,14 +43,21 @@ const css = fullCss();
 const names = Object.keys(data.icons).sort();
 const icons = {};
 const manifest = [];
-const stats = { motion: {}, source: {} };
+const stats = { motion: {}, source: {}, sound: {} };
+// The click sound of an icon, checked against the sounds the runtime can play.
+const soundFor = (name, motion) => {
+  const sound = soundOf(name, motion);
+  if (!soundNames.includes(sound)) throw new Error(`${name}: there is no sound called "${sound}"`);
+  stats.sound[sound] = (stats.sound[sound] || 0) + 1;
+  return sound;
+};
 
 for (const name of names) {
   const ic = data.icons[name];
   const result = analyze(name, ic, ic.pool);
   const tree = compile(ic.nodes, result.parts);
-  icons[name] = { name, motion: result.motion, tree };
-  manifest.push({ name, motion: result.motion, source: result.source, categories: ic.categories, tags: ic.tags, aliases: ic.aliases });
+  icons[name] = { name, motion: result.motion, sound: soundFor(name, result.motion), tree };
+  manifest.push({ name, motion: result.motion, sound: icons[name].sound, source: result.source, categories: ic.categories, tags: ic.tags, aliases: ic.aliases });
   stats.motion[result.motion] = (stats.motion[result.motion] || 0) + 1;
   stats.source[result.source] = (stats.source[result.source] || 0) + 1;
 }
@@ -56,8 +66,8 @@ for (const name of names) {
 for (const b of BRANDS) {
   const src = brandData[b.name];
   if (!src) throw new Error(`data/brands.json is missing ${b.name}; run npm run sync:brands`);
-  icons[b.name] = { name: b.name, motion: b.anim, root: { fill: 'currentColor', stroke: 'none' }, tree: compile(src.nodes, [{ els: [0], anim: b.anim, each: false, vars: b.vars }]) };
-  manifest.push({ name: b.name, motion: b.anim, source: 'brand', categories: ['brands'], tags: [src.title.toLowerCase(), 'logo', 'brand', 'social'], aliases: b.aliases, title: src.title });
+  icons[b.name] = { name: b.name, motion: b.anim, sound: soundFor(b.name, b.anim), root: { fill: 'currentColor', stroke: 'none' }, tree: compile(src.nodes, [{ els: [0], anim: b.anim, each: false, vars: b.vars }]) };
+  manifest.push({ name: b.name, motion: b.anim, sound: icons[b.name].sound, source: 'brand', categories: ['brands'], tags: [src.title.toLowerCase(), 'logo', 'brand', 'social'], aliases: b.aliases, title: src.title });
   stats.source.brand = (stats.source.brand || 0) + 1;
 }
 
@@ -65,7 +75,7 @@ for (const b of BRANDS) {
 const toggles = buildToggles(data.icons);
 for (const t of TOGGLES) {
   icons[t.name] = toggles[t.name];
-  manifest.push({ name: t.name, motion: 'toggle', source: 'toggle', categories: ['toggles'], tags: [...t.tags, 'toggle', 'switch', 'state'], aliases: [], title: t.title });
+  manifest.push({ name: t.name, motion: 'toggle', sound: 'toggle', source: 'toggle', categories: ['toggles'], tags: [...t.tags, 'toggle', 'switch', 'state'], aliases: [], title: t.title });
   stats.source.toggle = (stats.source.toggle || 0) + 1;
 }
 const aliasesOf = (name) => data.icons[name]?.aliases || BRANDS.find((b) => b.name === name)?.aliases || [];
@@ -76,6 +86,7 @@ names.sort();
 const runtimeSrc = readFileSync(join(root, 'src', 'runtime.js'), 'utf8').replace("'__ANI_CSS__'", JSON.stringify(css));
 const { toSvg } = await import(`data:text/javascript,${encodeURIComponent(runtimeSrc)}`);
 write(join(dist, 'runtime.js'), banner + runtimeSrc);
+write(join(dist, 'sounds.js'), banner + readFileSync(join(root, 'src', 'sounds.js'), 'utf8'));
 write(join(dist, 'anicon.css'), banner + css);
 
 // ---- standalone SVGs -----------------------------------------------------
@@ -123,15 +134,15 @@ for (const [file, id] of reactDisplay) {
   write(join(dist, 'react', 'icons', `${file}.js`), `'use client';\nimport { createReactIcon } from '../create.js';\nimport icon from '../../icons/${file}.js';\nconst Icon = /*#__PURE__*/ createReactIcon(icon, '${id}');\nexport default Icon;\n`);
 }
 const reactExports = [...exportNames].map(([id, file]) => `export { default as ${id} } from './icons/${file}.js';`);
-write(join(dist, 'react', 'index.js'), `'use client';\n${banner}export { createReactIcon, play, stop } from './create.js';\nexport { setState, getState, playSound, isMuted, setMuted } from '../runtime.js';\n${reactExports.join('\n')}\n`);
+write(join(dist, 'react', 'index.js'), `'use client';\n${banner}export { createReactIcon, play, stop } from './create.js';\nexport { setState, getState, playSound, loadSounds, isMuted, setMuted } from '../runtime.js';\n${reactExports.join('\n')}\n`);
 
 // ---- web component -------------------------------------------------------
 cpSync(join(root, 'src', 'element.js'), join(dist, 'element.js'));
 
 // ---- types -----------------------------------------------------------------
-const iconType = `export interface AniconData { name: string; motion: string; toggle?: boolean; root?: Record<string, string>; tree: [string, Record<string, string | number>, any[]?][] }
-export type Trigger = 'hover' | 'click' | 'loop' | 'none';
-export type SoundName = 'pop' | 'tick' | 'ding' | 'whoosh' | 'rattle' | 'up' | 'down';
+const iconType = `export type Trigger = 'hover' | 'click' | 'loop' | 'none';
+export type SoundName = ${soundNames.map((n) => `'${n}'`).join(' | ')};
+export interface AniconData { name: string; motion: string; sound?: SoundName; toggle?: boolean; root?: Record<string, string>; tree: [string, Record<string, string | number>, any[]?][] }
 export interface RenderOptions { size?: number | string; color?: string; strokeWidth?: number | string; absoluteStrokeWidth?: boolean; trigger?: Trigger; duration?: number | string; class?: string; state?: boolean | 'on' | 'off'; sound?: boolean | SoundName | 'toggle'; standalone?: boolean }
 export declare const css: string;
 export declare function injectStyles(doc?: Document): void;
@@ -146,6 +157,7 @@ export declare function getState(svg: Element | null): boolean;
 export declare function setState(svg: Element | null, on?: boolean): boolean;
 export declare function soundFor(icon: AniconData): SoundName | 'toggle';
 export declare function playSound(target?: SoundName | 'toggle' | Element | null, on?: boolean): void;
+export declare function loadSounds(): Promise<void>;
 export declare function isMuted(): boolean;
 export declare function setMuted(muted?: boolean): boolean;
 `;
@@ -162,6 +174,7 @@ export declare function stop(svg: Element | null): void;
 export declare function setState(svg: Element | null, on?: boolean): boolean;
 export declare function getState(svg: Element | null): boolean;
 export declare function playSound(target?: SoundName | 'toggle' | Element | null, on?: boolean): void;
+export declare function loadSounds(): Promise<void>;
 export declare function isMuted(): boolean;
 export declare function setMuted(muted?: boolean): boolean;
 ${[...exportNames.keys()].map((id) => `export declare const ${id}: AniconComponent;`).join('\n')}
@@ -187,3 +200,4 @@ for (const s of data.summary.slice(1)) {
 }
 console.log('motion sources:', stats.source);
 console.log('motions:', Object.entries(stats.motion).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}:${v}`).join(' '));
+console.log('sounds:', Object.entries(stats.sound).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}:${v}`).join(' '));

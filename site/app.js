@@ -1,5 +1,6 @@
 import { icons } from './dist/all.js';
 import { createElement, toSvg, play, setState, injectStyles, playSound, soundFor, isMuted, setMuted } from './dist/runtime.js';
+import { names as soundNames } from './dist/sounds.js';
 
 injectStyles();
 const $ = (s) => document.querySelector(s);
@@ -58,7 +59,7 @@ for (const name of ['', 'toggles', 'brands', 'arrows', 'communication', 'notific
 function selectCategory(name) {
   state.category = name;
   $('#category').value = name;
-  for (const p of document.querySelectorAll('.pill')) p.setAttribute('aria-pressed', String(p.dataset.category === name));
+  for (const p of document.querySelectorAll('#pills .pill')) p.setAttribute('aria-pressed', String(p.dataset.category === name));
   applyFilter();
 }
 for (const c of manifest.categories.sort((a, b) => a.title.localeCompare(b.title))) {
@@ -75,7 +76,7 @@ const cards = manifest.icons.map((meta) => {
   const card = document.createElement('button');
   card.className = 'card ani-trigger';
   card.dataset.name = meta.name;
-  card.title = `${meta.name} · ${meta.motion}`;
+  card.title = `${meta.name} · ${meta.motion} · ${meta.sound === 'toggle' ? 'up / down' : meta.sound}`;
   const svg = createElement(icons[meta.name], { size: 28, click: false, sound: true });
   const label = document.createElement('span');
   label.className = 'card-name';
@@ -91,7 +92,7 @@ const cards = manifest.icons.map((meta) => {
     clearTimeout(card._t);
     card._t = setTimeout(() => openDetail(meta.name), e.detail === 0 ? 0 : 320);
   });
-  const haystack = [meta.name, meta.motion, ...meta.tags, ...meta.aliases, ...meta.categories].join(' ').toLowerCase();
+  const haystack = [meta.name, meta.motion, meta.sound, ...meta.tags, ...meta.aliases, ...meta.categories].join(' ').toLowerCase();
   return { card, svg, meta, haystack };
 });
 grid.append(...cards.map((c) => c.card));
@@ -155,6 +156,19 @@ muteButton.addEventListener('click', () => {
   showMuted(setMuted());
   playSound('up'); // confirms the sound is back; silent when this click muted it
 });
+
+// Sound board: every sound, with the number of icons that use it. Toggles go up and down.
+const soundCounts = {};
+for (const i of manifest.icons) for (const s of i.sound === 'toggle' ? ['up', 'down'] : [i.sound]) soundCounts[s] = (soundCounts[s] || 0) + 1;
+for (const name of soundNames) {
+  const b = document.createElement('button');
+  b.className = 'pill';
+  b.type = 'button';
+  b.dataset.sound = name;
+  b.append(name, Object.assign(document.createElement('small'), { textContent: (soundCounts[name] || 0).toLocaleString() }));
+  b.addEventListener('click', () => playSound(name));
+  $('#sound-board').append(b);
+}
 
 // Detail dialog with copyable code.
 const dialog = $('#detail');

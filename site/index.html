@@ -20,6 +20,7 @@
         <span>Anicon</span>
       </a>
       <nav class="top-links">
+        <a href="#sounds">Sounds</a>
         <a href="#usage">Usage</a>
         <a class="ani-trigger" href="https://github.com/ShivaRajBadu/anicon" rel="noopener"><span data-icon="brand-github"></span>GitHub</a>
       </nav>
@@ -59,6 +60,12 @@
       <p class="result-count" id="result-count"></p>
       <div class="grid" id="grid"></div>
       <p class="empty" id="empty" hidden>No icons match. Try another word.</p>
+    </section>
+
+    <section class="wrap sounds" id="sounds">
+      <h2>Sounds</h2>
+      <p class="sounds-lede">Click an icon and it sounds like what it shows: a camera clicks its shutter, a coin chimes, a pen scribbles. An icon with no sound of its own takes one that fits its motion. Click a sound to hear it; the number is how many icons use it.</p>
+      <div class="sound-board" id="sound-board"></div>
     </section>
 
     <section class="wrap usage" id="usage">
@@ -114,7 +121,7 @@ document.body.append(
 
 import { setMuted } from 'anicon';
 setMuted(true);           // mute them all, remembered</code></pre>
-          <p>Off unless you add <code>sound</code>. Each icon gets a sound that fits its motion, made in the browser with no audio files. The speaker button in the toolbar mutes this page.</p>
+          <p>Off unless you add <code>sound</code>. Each icon gets a sound that fits what it shows, made in the browser with no audio files and loaded only when a page uses sound. The speaker button in the toolbar mutes this page.</p>
         </article>
       </div>
     </section>

@@ -6,6 +6,8 @@
 //   4. runtime: React SSR + vanilla createElement + <ani-icon> produce the same markup
 //   5. sound:  click sounds are opt-in, mutable, and toggles go up when switching on
 // Usage: node tests/verify.mjs   (exit code 1 on any failure)
+//   ANI_SAMPLE=40  render only every 40th icon, for a quick run while developing
+//   ANI_DEBUG=dir  save the screenshots that are compared
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, dirname } from 'node:path';
@@ -60,6 +62,7 @@ const base = `http://127.0.0.1:${server.address().port}`;
 const CELL = 40;
 const SIZE = 32;
 const COLS = 50;
+const SAMPLE = Math.max(1, Number(process.env.ANI_SAMPLE) || 1);
 const failures = [];
 let browser;
 
@@ -67,18 +70,20 @@ try {
   browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: COLS * CELL, height: 900 }, deviceScaleFactor: 1, reducedMotion: 'no-preference' });
   const errors = [];
+  const fetched = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  page.on('request', (r) => fetched.push(r.url()));
   await page.goto(`${base}/__blank`);
 
-  const names = await page.evaluate(async ({ CELL, SIZE, COLS }) => {
+  const names = await page.evaluate(async ({ CELL, SIZE, COLS, SAMPLE }) => {
     const { icons } = await import('/dist/all.js');
     const rt = await import('/dist/runtime.js');
     rt.injectStyles();
     const data = { icons: await fetch('/__artwork.json').then((r) => r.json()) };
     const brands = (await fetch('/data/brands.json').then((r) => r.json())).brands;
     Object.assign(data.icons, brands);
-    const names = Object.keys(data.icons).sort();
+    const names = Object.keys(data.icons).sort().filter((_, i) => i % SAMPLE === 0);
     const NS = 'http://www.w3.org/2000/svg';
     const grid = document.createElement('div');
     grid.id = 'grid';
@@ -137,7 +142,7 @@ try {
     window.__endMoved = () => [...grid.children].flatMap((cell, i) => (cell.querySelector('svg').dataset.endPose ? [i] : []));
     window.__noAnim = () => [...grid.children].flatMap((cell, i) => (cell.querySelector('svg').dataset.anims ? [] : [i]));
     return names;
-  }, { CELL, SIZE, COLS });
+  }, { CELL, SIZE, COLS, SAMPLE });
 
   // Exact pixel difference count within one cell.
   const cellDiff = (a, b, i) => {
@@ -200,12 +205,12 @@ try {
     animations += end.count;
     noAnim.push(...(await page.evaluate(() => window.__noAnim())).map((i) => batch[i]));
     const endMoved = new Set((await page.evaluate(() => window.__endMoved())).map((i) => batch[i]));
-    if (process.env.LM_DEBUG) {
+    if (process.env.ANI_DEBUG) {
       const { writeFileSync } = await import('node:fs');
       const part = from / BATCH + 1;
-      writeFileSync(`${process.env.LM_DEBUG}/orig-${part}.png`, PNG.sync.write(orig));
-      writeFileSync(`${process.env.LM_DEBUG}/end-${part}.png`, PNG.sync.write(end.png));
-      writeFileSync(`${process.env.LM_DEBUG}/rest-${part}.png`, PNG.sync.write(rest));
+      writeFileSync(`${process.env.ANI_DEBUG}/orig-${part}.png`, PNG.sync.write(orig));
+      writeFileSync(`${process.env.ANI_DEBUG}/end-${part}.png`, PNG.sync.write(end.png));
+      writeFileSync(`${process.env.ANI_DEBUG}/rest-${part}.png`, PNG.sync.write(rest));
     }
     const mids = [];
     for (const f of [0.08, 0.2, 0.35, 0.55]) mids.push((await shoot('mid', f)).png);
@@ -318,6 +323,17 @@ try {
 
   // Click sounds. A stand-in for the audio device records what each click plays, so these
   // checks read the real samples: `null` when nothing played, else level, length and pitch.
+  // The sounds load on demand: nothing so far has asked for one, and the first icon
+  // rendered with `sound` fetches them.
+  const isSounds = (url) => url.includes('/dist/sounds.js');
+  const fetchedEarly = fetched.some(isSounds);
+  const asked = page.waitForRequest((r) => isSounds(r.url()), { timeout: 10000 }).then(() => true, () => false);
+  await page.evaluate(async () => {
+    const { icons } = await import('/dist/all.js');
+    const rt = await import('/dist/runtime.js');
+    rt.createElement(icons.bell, { sound: true });
+  });
+  const fetchedOnDemand = await asked;
   const sound = await page.evaluate(async () => {
     const { icons } = await import('/dist/all.js');
     const rt = await import('/dist/runtime.js');
@@ -327,15 +343,17 @@ try {
     const made = [];
     const wakers = [];
     let blocked = false; // true: behave like a browser that holds audio until a gesture
+    const RATE = 48000;
+    const QUIET_AFTER = RATE * 1.2; // every sound and its echo is over by then
     window.AudioContext = class extends OfflineAudioContext {
-      constructor() { super(1, 48000, 48000); this.awake = !blocked; made.push(this); }
+      constructor() { super(1, RATE * 1.5, RATE); this.awake = !blocked; made.push(this); }
       get state() { return super.state === 'closed' ? 'closed' : this.awake ? 'running' : 'suspended'; }
       resume() { return this.awake ? Promise.resolve() : new Promise((done) => wakers.push(() => { this.awake = true; done(); })); }
     };
     const pitch = (d, from, to) => {
       let crossings = 0;
       for (let i = from + 1; i < to; i++) if (d[i - 1] < 0 !== d[i] < 0) crossings++;
-      return Math.round(crossings / 2 / ((to - from) / 48000));
+      return Math.round(crossings / 2 / ((to - from) / RATE));
     };
     const heard = async (action) => {
       await action();
@@ -352,19 +370,24 @@ try {
       }
       if (first < 0) return { peak, start: 0, ms: 0, hz: [0, 0], tail: 0 };
       const win = Math.min(1440, (last - first) >> 1);
-      const tail = d.subarray(43200).reduce((m, v) => Math.max(m, Math.abs(v)), 0);
-      return { peak: +peak.toFixed(3), start: +(first / 48).toFixed(1), ms: Math.round(last / 48), hz: [pitch(d, first, first + win), pitch(d, last - win, last)], tail };
+      const tail = d.subarray(QUIET_AFTER).reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+      return { peak: +peak.toFixed(3), start: +(first / (RATE / 1000)).toFixed(1), ms: Math.round(last / (RATE / 1000)), hz: [pitch(d, first, first + win), pitch(d, last - win, last)], tail };
     };
     const click = (el) => el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     const until = async (test) => { for (let i = 0; !test(); i++) { if (i > 300) throw new Error(`timed out waiting for ${test}`); await new Promise((r) => setTimeout(r, 10)); } };
     const out = { named: {}, wrongSound: [] };
 
+    // With the sounds loaded, a click plays at once.
+    await rt.loadSounds();
+    const { names } = await import('/dist/sounds.js');
+    out.count = names.length;
+
     // Every sound renders, and every icon has one.
-    const names = ['pop', 'tick', 'ding', 'whoosh', 'rattle', 'up', 'down'];
     for (const name of names) out.named[name] = await heard(() => rt.playSound(name));
     out.unknown = await heard(() => { rt.playSound('nope'); rt.playSound('constructor'); rt.playSound(null); });
     for (const [name, icon] of Object.entries(icons)) if (![...names, 'toggle'].includes(rt.soundFor(icon))) out.wrongSound.push(name);
     out.bellSound = rt.soundFor(icons.bell);
+    out.fits = ['camera', 'coins', 'trash', 'lock-open', 'send', 'bell-off', 'file-text'].map((name) => rt.soundFor(icons[name])).join();
 
     // Opt-in per icon; a static icon stays silent.
     out.attrs = [rt.createElement(icons.bell), rt.createElement(icons.bell, { sound: true }), rt.createElement(icons.bell, { sound: 'tick' }), rt.createElement(icons['menu-toggle'], { sound: true })].map((svg) => svg.getAttribute('data-ani-sound'));
@@ -444,16 +467,18 @@ try {
   await page.click('#live-sound');
   sound.device = await page.evaluate(() => (window.__audio ? { state: window.__audio.ctx.state, voices: window.__audio.voices } : null));
 
-  const good = (h) => h && h.peak >= 0.05 && h.peak <= 0.5 && h.start <= 5 && h.ms <= 700 && h.tail < 1e-4;
+  const good = (h) => h && h.peak >= 0.05 && h.peak <= 0.95 && h.start <= 5 && h.ms <= 1000 && h.tail < 1e-4;
   const rises = (h) => good(h) && h.hz[1] > h.hz[0] * 1.2;
   const falls = (h) => good(h) && h.hz[1] < h.hz[0] * 0.8;
   const soundBad = [];
   let soundChecks = 0;
   const expect = (ok, what, got) => { soundChecks++; if (!ok) soundBad.push(`${what}: ${JSON.stringify(got)}`); };
+  expect(!fetchedEarly && fetchedOnDemand, 'the sounds are fetched only once an icon asks for sound', { fetchedEarly, fetchedOnDemand });
   for (const [name, h] of Object.entries(sound.named)) expect(good(h), `"${name}" should be a short, clean sound`, h);
   expect(rises(sound.named.up) && falls(sound.named.down), 'up should rise and down should fall', [sound.named.up, sound.named.down]);
   expect(sound.unknown === null, 'unknown sound names stay silent', sound.unknown);
   expect(!sound.wrongSound.length && sound.bellSound === 'ding', 'every icon has a sound and bells ding', [sound.wrongSound.slice(0, 5), sound.bellSound]);
+  expect(sound.fits === 'shutter,coin,trash,unlock,whoosh,down,paper', 'an icon sounds like what it shows', sound.fits);
   expect(JSON.stringify(sound.attrs) === '[null,"ding","tick","toggle"]', 'data-ani-sound follows the sound option', sound.attrs);
   expect(sound.silentByDefault === null && sound.staticIcon === null, 'icons are silent unless they opt in, and static icons always', [sound.silentByDefault, sound.staticIcon]);
   expect(good(sound.optedIn) && good(sound.picked) && sound.picked.ms < sound.optedIn.ms, 'an icon with sound plays it on click, and a picked sound replaces its own', [sound.optedIn, sound.picked]);
@@ -464,11 +489,12 @@ try {
   expect(sound.element.attr === 'ding' && good(sound.element.click) && sound.element.changed === 'pop' && JSON.stringify(sound.element.placeholders) === '["ding",null]', '<ani-icon sound> and data-sound placeholders', sound.element);
   expect(sound.react.attr === 'ding' && !sound.react.leaked && good(sound.react.click) && sound.react.quiet === null, 'React: sound prop', sound.react);
   expect(rises(sound.react.toggleOn) && falls(sound.react.toggleOff) && falls(sound.react.controlledOff), 'React: toggles go up when switched on and down when switched off', sound.react);
-  expect(good(sound.afterBlock) && sound.afterBlock.ms < 60, 'sounds requested while audio was blocked are dropped, not played late', sound.afterBlock);
+  // Had the three blocked pops played late, the result would be longer and lower than a tick.
+  expect(good(sound.afterBlock) && sound.afterBlock.hz[0] > 1200 && sound.afterBlock.ms < 130, 'sounds requested while audio was blocked are dropped, not played late', sound.afterBlock);
   // How a machine without a sound card (CI) starts its audio device is not ours to assert:
   // require only that a trusted click reaches a live one.
   expect(sound.device && sound.device.state !== 'closed', 'a real click reaches the audio device', sound.device);
-  console.log(`click sounds: ${Object.entries(sound.named).map(([name, h]) => `${name} ${h ? `${h.ms}ms` : 'silent'}`).join(', ')}`);
+  console.log(`click sounds (${sound.count}): ${Object.entries(sound.named).map(([name, h]) => `${name} ${h ? `${h.ms}ms` : 'silent'}`).join(', ')}`);
   console.log(`click sound behaviours: ${soundChecks - soundBad.length}/${soundChecks}; audio device on a real click: ${JSON.stringify(sound.device)}`);
   if (soundBad.length) failures.push(...soundBad.map((s) => `sound: ${s}`));
   if (errors.length) failures.push(`browser errors: ${errors.join(' | ')}`);
@@ -481,4 +507,4 @@ if (failures.length) {
   console.error(`\nFAILED (${failures.length}):\n- ${failures.join('\n- ')}`);
   process.exit(1);
 }
-console.log('\nAll render checks passed.');
+console.log(SAMPLE > 1 ? `\nRender checks passed for a sample: every ${SAMPLE}th icon. Run without ANI_SAMPLE to check them all.` : '\nAll render checks passed.');

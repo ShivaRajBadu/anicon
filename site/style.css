@@ -97,7 +97,13 @@ select { padding: 0 10px; max-width: 220px; }
 .empty { color: var(--muted); padding: 40px 0; text-align: center; }
 
 .usage { padding: 40px 0 70px; border-top: 1px solid var(--line); }
-.usage h2 { font-size: 28px; letter-spacing: -0.02em; margin: 0 0 22px; }
+.usage h2, .sounds h2 { font-size: 28px; letter-spacing: -0.02em; margin: 0 0 22px; }
+.sounds { padding: 40px 0; border-top: 1px solid var(--line); }
+.sounds, .usage { scroll-margin-top: 120px; } /* a link to the section lands below the sticky toolbar */
+.sounds h2 { margin-bottom: 8px; }
+.sounds-lede { max-width: 72ch; color: var(--muted); margin: 0 0 18px; font-size: 14px; }
+.sound-board { display: flex; flex-wrap: wrap; gap: 6px; }
+.sound-board .pill small { margin-left: 6px; font-size: 11px; opacity: 0.7; font-variant-numeric: tabular-nums; }
 .usage-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 14px; }
 .usage article { border: 1px solid var(--line); background: var(--panel); border-radius: var(--radius); padding: 18px 20px; min-width: 0; }
 .usage h3 { margin: 0 0 10px; font-size: 15px; }
