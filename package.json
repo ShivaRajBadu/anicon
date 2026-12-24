@@ -78,7 +78,8 @@
   ],
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node tests/react.mjs && node tests/verify.mjs && node tests/site.mjs",
+    "test": "node tests/react.mjs && node tests/verify.mjs && node tests/site.mjs && node tests/figma.mjs",
+    "test:figma": "node tests/figma.mjs",
     "test:package": "node tests/package.mjs",
     "prepublishOnly": "npm run build && npm test && npm run test:package",
     "sync": "node scripts/sync-icons.mjs",
@@ -95,12 +96,14 @@
     }
   },
   "devDependencies": {
+    "@figma/plugin-typings": "^1.143.0",
     "playwright": "^1.66.1",
     "pngjs": "^7.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "svg-path-bbox": "^2.1.0",
-    "svgpath": "^2.7.2"
+    "svgpath": "^2.7.2",
+    "typescript": "^5.9.3"
   },
   "engines": {
     "node": ">=18"

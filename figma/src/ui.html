@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Anicon</title>
+<style>/*__CSS__*/</style>
+</head>
+<body>
+<p class="note" id="loading">Loading icons…</p>
+
+<!-- Browse: search, hover to preview, click or drag to insert. -->
+<div class="app" id="browse" hidden>
+  <header class="bar">
+    <label class="search">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+      <input id="q" type="search" placeholder="Search icons" autocomplete="off" spellcheck="false" aria-label="Search icons">
+    </label>
+    <select id="category" aria-label="Category"><option value="">All categories</option></select>
+  </header>
+  <div class="options">
+    <label>Size <select id="size" aria-label="Size in pixels"></select></label>
+    <label>Stroke <input id="stroke" type="range" min="1" max="3" step="0.25" value="2" aria-label="Stroke width"><output id="stroke-out" for="stroke">2</output></label>
+    <label class="swatch">Color <input id="color" type="color" value="#000000" aria-label="Color"></label>
+  </div>
+  <div class="scroll" id="scroll">
+    <div class="grid" id="grid"></div>
+    <p class="note" id="empty" hidden>No icons match. Try another word.</p>
+  </div>
+  <footer class="status">
+    <span id="status"></span>
+    <span class="count"><span id="count"></span> · <a id="licenses" target="_blank" rel="noopener">Licenses</a></span>
+  </footer>
+</div>
+
+<!-- Library: build every icon as a component in this file. -->
+<div class="app library" id="library" hidden>
+  <h1>Build the icon library</h1>
+  <p id="library-about"></p>
+  <p class="warning" id="library-warning" hidden>This file already has content. The library pages are added to it. A new, empty file is the better place.</p>
+  <div class="progress" id="library-progress" hidden><div id="library-bar"></div></div>
+  <p class="muted" id="library-status"></p>
+  <div class="actions">
+    <button class="primary" id="library-build">Build library</button>
+    <button id="library-stop" hidden>Stop</button>
+    <button id="library-browse">Browse icons instead</button>
+  </div>
+</div>
+
+<script id="data" type="application/octet-stream">__DATA__</script>
+<script>/*__JS__*/</script>
+</body>
+</html>

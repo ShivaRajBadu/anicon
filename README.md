@@ -32,7 +32,7 @@ Pure SVG + CSS. No animation library. About 1 kB per icon.
 
 ## Contents
 
-[Install](#install) · [React](#react) · [Toggle icons](#toggle-icons) · [Brand icons](#brand-icons) · [Vanilla JS](#vanilla-js) · [Web component](#web-component-no-build-step) · [Plain SVG](#plain-svg) · [Click sounds](#click-sounds) · [API](#api) · [Customise](#customise) · [How it works](#how-the-animations-are-made) · [FAQ](#faq) · [Development](#development) · [License](#license)
+[Install](#install) · [React](#react) · [Toggle icons](#toggle-icons) · [Brand icons](#brand-icons) · [Vanilla JS](#vanilla-js) · [Web component](#web-component-no-build-step) · [Plain SVG](#plain-svg) · [Figma](#figma) · [Click sounds](#click-sounds) · [API](#api) · [Customise](#customise) · [How it works](#how-the-animations-are-made) · [FAQ](#faq) · [Development](#development) · [License](#license)
 
 ## Install
 
@@ -174,6 +174,14 @@ With a bundler, `import 'anicon/element';` registers the same element. It loads 
 Every file in [`icons/`](icons) is a standalone SVG with its animation embedded in a `<style>` tag. Paste it inline into HTML, Webflow, Framer or WordPress and it animates on hover. Toggle SVGs switch on click through a one-line `onclick` attribute, so you don't need a script file.
 
 Keep the SVG inline. An SVG inside an `<img>` tag can't respond to the mouse.
+
+## Figma
+
+The [`figma/`](figma) folder holds a Figma plugin. It searches every icon, plays its motion when you hover it, and inserts it as a clean, editable vector. It can also build the whole set as a component library.
+
+Figma shows an icon at rest. The motion is in code. Layers and components carry the icon's name, so a developer finds the same icon in this package.
+
+The plugin is not in the Figma Community yet. [figma/README.md](figma/README.md) explains how to load it from this repo and how to publish it.
 
 ## Click sounds
 
@@ -320,7 +328,8 @@ All motion comes from 40 keyframe presets ([`src/presets.mjs`](src/presets.mjs))
 - each toggle **switches on and back** cleanly, and click fires `ani-toggle`,
 - click sounds are **rendered and measured**: every one of the 35 is short and clean, they are fetched only when an icon asks for sound, silent unless an icon opts in, silent when muted, and toggles rise when switched on and fall when switched off,
 - the string renderer, the DOM renderer, the web component and React SSR all produce the same markup,
-- the demo page keeps only the rows in view in the document, and still lists, searches and filters every icon.
+- the demo page keeps only the rows in view in the document, and still lists, searches and filters every icon,
+- the Figma plugin lists every icon, and each SVG it inserts is **pixel-identical** to the icon at rest.
 
 ## FAQ
 
@@ -337,7 +346,7 @@ No. SVG and CSS cannot play audio, so sound always takes JavaScript. Use the Rea
 Yes. Use the React components in React frameworks. Anywhere else, use the `<ani-icon>` web component, the vanilla `createElement`, or pasted SVG.
 
 **Can I use them in Figma or PowerPoint?**<br>
-The SVGs import as static icons. Animation needs a browser.
+The SVGs import as static icons. Animation needs a browser. For Figma there is a plugin in [`figma/`](figma).
 
 **How do I change the speed?**<br>
 Set `--ani-duration` in CSS or pass `duration={900}`.
@@ -346,9 +355,11 @@ Set `--ani-duration` in CSS or pass `duration={900}`.
 
 ```bash
 npm install
-npm run build            # icons/, dist/ and the demo site in _site/
+npm run build            # icons/, dist/, the demo site in _site/ and the Figma plugin panel
 npm test                 # React SSR + headless Chromium checks (npx playwright install chromium-headless-shell)
+npm run test:figma       # only the Figma plugin checks
 npm run test:package     # pack the tarball, install it in a fresh project, check imports, types and tree-shaking
+node figma/listing.mjs   # redraw the plugin's icon and thumbnail in figma/listing/
 npm run filmstrip -- out.png bell trash lock   # frame-by-frame PNG of chosen icons
 node tests/preview.mjs   # regenerate assets/preview.gif (needs ffmpeg)
 npm run sync:brands -- <package>   # refresh the brand logos (npm install --no-save <package> first)

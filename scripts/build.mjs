@@ -10,15 +10,18 @@
 //   dist/element.js           <ani-icon> web component
 //   dist/anicon.css   shared stylesheet
 //   dist/manifest.json        name, motion, categories, tags, aliases
+//   figma/plugin/ui.html      the Figma plugin's panel, with every icon in it
 import { mkdirSync, readFileSync, rmSync, writeFileSync, cpSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 import { analyze } from '../src/motion.mjs';
 import { compile, usedPresets } from '../src/compile.mjs';
 import { CORE_CSS, fullCss, presetCss } from '../src/presets.mjs';
 import { BRANDS } from '../src/brands.mjs';
 import { TOGGLES, buildToggles } from '../src/toggles.mjs';
 import { loadSets, selectIcons } from '../src/artwork.mjs';
+import { staticTree } from '../src/static.mjs';
 import { soundOf } from '../src/soundfor.mjs';
 import { names as soundNames } from '../src/sounds.js';
 
@@ -81,6 +84,12 @@ for (const t of TOGGLES) {
 const aliasesOf = (name) => data.icons[name]?.aliases || BRANDS.find((b) => b.name === name)?.aliases || [];
 names.push(...BRANDS.map((b) => b.name), ...TOGGLES.map((t) => t.name));
 names.sort();
+
+// The static copy of an icon (for design tools) is read back out of its animated tree.
+// It has to be the artwork the icon was built from, and nothing else.
+for (const [name, nodes] of [...Object.entries(data.icons).map(([n, ic]) => [n, ic.nodes]), ...BRANDS.map((b) => [b.name, brandData[b.name].nodes])]) {
+  if (JSON.stringify(staticTree(icons[name].tree)) !== JSON.stringify(nodes)) throw new Error(`${name}: its static copy is not its artwork`);
+}
 
 // ---- runtime + CSS -------------------------------------------------------
 const runtimeSrc = readFileSync(join(root, 'src', 'runtime.js'), 'utf8').replace("'__ANI_CSS__'", JSON.stringify(css));
@@ -183,7 +192,38 @@ write(join(dist, 'icon.d.ts'), `import type { AniconData } from './runtime.js';\
 write(join(dist, 'react', 'icon.d.ts'), `import type { AniconComponent } from './index.js';\ndeclare const Icon: AniconComponent;\nexport default Icon;\n`);
 write(join(dist, 'element.d.ts'), `export declare class AniconElement extends HTMLElement { play(): Promise<void>; stop(): void; toggle(on?: boolean): boolean }\ndeclare global { interface HTMLElementTagNameMap { 'ani-icon': AniconElement } }\n`);
 
-write(join(dist, 'manifest.json'), JSON.stringify({ version: pkg.version, categories: [...data.categories, { name: 'brands', title: 'Brands' }, { name: 'toggles', title: 'Toggles' }], icons: manifest }));
+const categories = [...data.categories, { name: 'brands', title: 'Brands' }, { name: 'toggles', title: 'Toggles' }];
+write(join(dist, 'manifest.json'), JSON.stringify({ version: pkg.version, categories, icons: manifest }));
+
+// ---- Figma plugin ----------------------------------------------------------
+// figma/plugin/ui.html is the plugin's panel in one file, as Figma loads it. It carries
+// the library's own renderer, the static export and every icon, so the panel draws what
+// the library ships and needs no network. The icon data is gzipped to stay near 1 MB.
+if (existsSync(join(root, 'figma', 'src'))) {
+  const part = (file) => readFileSync(join(root, 'figma', 'src', file), 'utf8');
+  // A module as a value: its exports in an object, so the panel needs no bundler.
+  const asValue = (source) => {
+    const exported = [...source.matchAll(/^export (?:async )?(?:const|function) (\w+)/gm)].map((m) => m[1]);
+    return `(() => {\n${source.replace(/^export /gm, '')}\nreturn { ${exported.join(', ')} };\n})()`;
+  };
+  const about = Object.fromEntries(manifest.map((m) => [m.name, m]));
+  const repo = pkg.repository.url.replace(/^git\+|\.git$/g, '');
+  const payload = {
+    version: pkg.version,
+    site: pkg.homepage,
+    licensesUrl: `${repo}/blob/main/licenses/ARTWORK.txt`,
+    licenses: readFileSync(join(root, 'licenses', 'ARTWORK.txt'), 'utf8'),
+    categories,
+    icons: names.map((name) => ({ icon: icons[name], categories: about[name].categories, tags: about[name].tags, aliases: about[name].aliases, ...(about[name].title ? { title: about[name].title } : {}) })),
+  };
+  const script = `(() => {\nconst Runtime = ${asValue(runtimeSrc)};\nconst Static = ${asValue(readFileSync(join(root, 'src', 'static.mjs'), 'utf8'))};\n${part('ui.js')}\nstart(Runtime, Static);\n})();`;
+  if (/<\/script/i.test(script)) throw new Error('the Figma panel script would close its own <script> tag');
+  // Function replacers: the parts are code, and "$" in a replacement string has a meaning.
+  write(join(root, 'figma', 'plugin', 'ui.html'), part('ui.html')
+    .replace('/*__CSS__*/', () => part('ui.css'))
+    .replace('/*__JS__*/', () => script)
+    .replace('__DATA__', () => gzipSync(JSON.stringify(payload), { level: 9 }).toString('base64')));
+}
 
 // ---- site ----------------------------------------------------------------
 if (existsSync(join(root, 'site'))) {

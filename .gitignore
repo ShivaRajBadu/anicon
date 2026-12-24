@@ -2,5 +2,6 @@ node_modules/
 .cache/
 dist/
 _site/
+figma/plugin/ui.html
 test-results/
 .DS_Store

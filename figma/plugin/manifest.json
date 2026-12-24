@@ -1,0 +1,17 @@
+{
+  "name": "Anicon: animated icons",
+  "id": "anicon-development",
+  "api": "1.0.0",
+  "main": "code.js",
+  "ui": "ui.html",
+  "editorType": ["figma"],
+  "documentAccess": "dynamic-page",
+  "networkAccess": {
+    "allowedDomains": ["none"]
+  },
+  "menu": [
+    { "name": "Browse icons", "command": "browse" },
+    { "separator": true },
+    { "name": "Build the icon library in this file", "command": "library" }
+  ]
+}
