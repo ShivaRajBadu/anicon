@@ -31,11 +31,13 @@ for (const name of ['bell', 'menu-toggle', 'trash', 'lock-open', 'wifi', 'heart-
   b.addEventListener('click', () => { playSound(svg); openDetail(name); });
   $('#hero-row').append(b);
 }
-// Play the hero icons one after another, with a rest between rounds.
+// Play the hero icons one after another, for as long as the row is on screen.
 const heroIcons = [...document.querySelectorAll('.hero-icon svg')];
 let heroTick = 0;
+let heroSeen = true;
+new IntersectionObserver(([entry]) => { heroSeen = entry.isIntersecting; }).observe($('#hero-row'));
 setInterval(() => {
-  if (document.hidden) return;
+  if (document.hidden || !heroSeen) return;
   const svg = heroIcons[heroTick % heroIcons.length];
   if (svg.hasAttribute('data-ani-toggle')) setState(svg);
   else play(svg);
@@ -60,7 +62,7 @@ function selectCategory(name) {
   state.category = name;
   $('#category').value = name;
   for (const p of document.querySelectorAll('#pills .pill')) p.setAttribute('aria-pressed', String(p.dataset.category === name));
-  applyFilter();
+  applyFilter(true);
 }
 for (const c of manifest.categories.sort((a, b) => a.title.localeCompare(b.title))) {
   if (!catCounts[c.name]) continue;
@@ -70,68 +72,198 @@ for (const c of manifest.categories.sort((a, b) => a.title.localeCompare(b.title
   $('#category').append(o);
 }
 
-// Grid: one card per icon, rendered once, filtered by toggling `hidden`.
+// Grid: one card per icon. Seven thousand cards are more than a page can carry, so only
+// the rows in and around the viewport are in the document. The grid keeps the height of
+// the whole list, and its top padding stands in for the rows above the ones drawn.
 const grid = $('#grid');
-const cards = manifest.icons.map((meta) => {
+const all = manifest.icons.map((meta) => ({
+  meta,
+  haystack: [meta.name, meta.motion, meta.sound, ...meta.tags, ...meta.aliases, ...meta.categories].join(' ').toLowerCase(),
+}));
+const SPARE = 600; // px of rows kept ready above the viewport, and as much below
+const switchedOn = new Set(); // toggles the visitor switched on: their cards come and go
+let shown = all; // the icons that match the search and the category
+let from = 0; // cards exist for shown[from] to shown[to - 1]
+let to = 0;
+let shape; // { cols, pitch, gap, foot }: the grid as the browser laid it out
+let place = 0; // how far the grid's top is above the viewport's, in px
+
+// The toolbar's stroke width and trigger, on one icon. Loop is set row by row instead,
+// as rows come on screen: see keepLooping.
+function dress(svg) {
+  svg.setAttribute('stroke-width', state.stroke);
+  if (state.trigger === 'loop') return;
+  if (state.trigger === 'hover') svg.removeAttribute('data-ani-trigger');
+  else svg.setAttribute('data-ani-trigger', state.trigger);
+}
+
+// Loop mode: the icons on screen keep moving, and the spare rows wait until they are.
+function keepLooping() {
+  const { cols, pitch } = shape;
+  const top = Math.floor(place / pitch);
+  const bottom = Math.ceil((place + innerHeight) / pitch);
+  let i = from;
+  for (const card of grid.children) {
+    const row = Math.floor(i++ / cols);
+    const svg = card.firstElementChild;
+    const trigger = row >= top && row < bottom ? 'loop' : null;
+    if (svg.getAttribute('data-ani-trigger') === trigger) continue;
+    if (trigger) svg.setAttribute('data-ani-trigger', trigger);
+    else svg.removeAttribute('data-ani-trigger');
+  }
+}
+
+function makeCard({ meta }) {
   const card = document.createElement('button');
   card.className = 'card ani-trigger';
   card.dataset.name = meta.name;
   card.title = `${meta.name} · ${meta.motion} · ${meta.sound === 'toggle' ? 'up / down' : meta.sound}`;
-  const svg = createElement(icons[meta.name], { size: 28, click: false, sound: true });
+  const svg = createElement(icons[meta.name], { size: 28, click: false, sound: true, state: switchedOn.has(meta.name) });
+  dress(svg);
   const label = document.createElement('span');
   label.className = 'card-name';
   label.textContent = meta.name;
   card.append(svg, label);
-  const toggle = !!icons[meta.name].toggle;
-  card.addEventListener('click', (e) => {
-    // Toggles switch state on click; shift-click opens their code.
-    if (toggle && !e.shiftKey && e.detail !== 0) return void playSound(svg, setState(svg));
-    playSound(svg);
-    if (state.trigger !== 'loop') play(svg);
-    if (state.trigger === 'click' && !e.shiftKey && e.detail !== 0) return;
-    clearTimeout(card._t);
-    card._t = setTimeout(() => openDetail(meta.name), e.detail === 0 ? 0 : 320);
-  });
-  const haystack = [meta.name, meta.motion, meta.sound, ...meta.tags, ...meta.aliases, ...meta.categories].join(' ').toLowerCase();
-  return { card, svg, meta, haystack };
-});
-grid.append(...cards.map((c) => c.card));
+  return card;
+}
 
-function applyFilter() {
-  const terms = state.q.toLowerCase().split(/\s+/).filter(Boolean);
-  let shown = 0;
-  for (const c of cards) {
-    const ok = (!state.category || c.meta.categories.includes(state.category)) && terms.every((t) => c.haystack.includes(t));
-    c.card.hidden = !ok;
-    if (ok) shown++;
+let opening;
+grid.addEventListener('click', (e) => {
+  const card = e.target.closest('.card');
+  if (!card) return;
+  const name = card.dataset.name;
+  const svg = card.firstElementChild;
+  // Toggles switch state on click; shift-click opens their code.
+  if (icons[name].toggle && !e.shiftKey && e.detail !== 0) {
+    const on = setState(svg);
+    if (on) switchedOn.add(name);
+    else switchedOn.delete(name);
+    return void playSound(svg, on);
   }
+  playSound(svg);
+  if (state.trigger !== 'loop') play(svg);
+  if (state.trigger === 'click' && !e.shiftKey && e.detail !== 0) return;
+  clearTimeout(opening);
+  opening = setTimeout(() => openDetail(name), e.detail === 0 ? 0 : 320);
+});
+
+// Columns and row height as the browser resolved them. Cards are square (style.css),
+// so a row is as tall as a column is wide.
+function readShape() {
+  const style = getComputedStyle(grid);
+  const tracks = style.gridTemplateColumns.split(' ');
+  const gap = parseFloat(style.rowGap) || 0;
+  return { cols: tracks.length, pitch: parseFloat(tracks[0]) + gap, gap, foot: parseFloat(style.paddingBottom) || 0 };
+}
+
+// Make the cards match shown[a] to shown[b - 1]; the cards that stay are left alone.
+function draw(a, b) {
+  while (from < to && from < a) { grid.firstElementChild.remove(); from++; }
+  while (to > from && to > b) { grid.lastElementChild.remove(); to--; }
+  if (from === to) from = to = a;
+  if (a < from) { grid.prepend(...shown.slice(a, from).map(makeCard)); from = a; }
+  if (b > to) { grid.append(...shown.slice(to, b).map(makeCard)); to = b; }
+}
+
+// Draw the rows the viewport is at. Runs on every scroll, and changes the page only
+// when a row comes into reach or goes out of it.
+function showRows(again) {
+  const { cols, pitch } = shape;
+  const rows = Math.ceil(shown.length / cols);
+  place = -grid.getBoundingClientRect().top;
+  const spare = Math.ceil(SPARE / pitch);
+  const first = Math.min(rows, Math.max(0, Math.floor(place / pitch) - spare));
+  const last = Math.min(rows, Math.max(first, Math.ceil((place + innerHeight) / pitch) + spare));
+  const a = first * cols;
+  const b = Math.min(shown.length, last * cols);
+  if (again || a !== from || b !== to) {
+    draw(a, b);
+    grid.style.paddingTop = a < b ? `${first * pitch}px` : '';
+  }
+  if (state.trigger === 'loop') keepLooping();
+}
+
+function clearCards() {
+  grid.replaceChildren();
+  grid.style.paddingTop = '';
+  from = to = 0;
+}
+
+// Give the grid the height of the whole list.
+function setHeight() {
+  const rows = Math.ceil(shown.length / shape.cols);
+  grid.style.height = rows ? `${rows * shape.pitch - shape.gap + shape.foot}px` : '';
+}
+
+// A new list: the cards start over. When the visitor asked for it from further down the
+// page, come back up to its first icon.
+function startList(fromTop) {
+  shape = readShape();
+  clearCards();
+  setHeight();
+  if (fromTop) {
+    // Back to where the toolbar first sticks: the count line sits just under it.
+    const count = $('#result-count');
+    const hidden = $('.controls-shell').getBoundingClientRect().bottom + parseFloat(getComputedStyle(count).marginTop) - count.getBoundingClientRect().top;
+    if (hidden > 0) scrollBy(0, -hidden);
+  }
+  showRows(true);
+}
+
+// The browser laid the grid out differently (a resize): the row the visitor is at stays
+// where it is, though it now holds other icons or sits at another height.
+function reflow(next) {
+  const old = shape;
+  shape = next;
+  if (old.cols !== next.cols) clearCards();
+  setHeight();
+  if (place > 0 && place < Math.ceil(shown.length / old.cols) * old.pitch) {
+    const row = place / old.pitch; // rows above the viewport's top, and the part of one
+    const now = Math.floor((Math.floor(row) * old.cols) / next.cols) + (row % 1);
+    scrollBy(0, now * next.pitch + grid.getBoundingClientRect().top);
+  }
+  showRows(true);
+}
+
+addEventListener('scroll', () => showRows(), { passive: true });
+addEventListener('resize', () => {
+  const next = readShape();
+  if (next.cols !== shape.cols || next.pitch !== shape.pitch) reflow(next);
+  else showRows();
+});
+
+function showCount() {
   const hint = state.category === 'toggles' ? ' · click to switch, shift-click for code'
     : state.trigger === 'hover' ? ' · hover to play, click for code'
     : state.trigger === 'click' ? ' · click to play, shift-click for code' : '';
-  $('#result-count').textContent = `${shown.toLocaleString()} ${shown === 1 ? 'icon' : 'icons'}${hint}`;
-  $('#empty').hidden = shown > 0;
+  $('#result-count').textContent = `${shown.length.toLocaleString()} ${shown.length === 1 ? 'icon' : 'icons'}${hint}`;
+}
+
+function applyFilter(fromTop) {
+  const terms = state.q.toLowerCase().split(/\s+/).filter(Boolean);
+  shown = all.filter((c) => (!state.category || c.meta.categories.includes(state.category)) && terms.every((t) => c.haystack.includes(t)));
+  showCount();
+  $('#empty').hidden = shown.length > 0;
+  startList(fromTop);
 }
 
 function applyStyle() {
   const root = document.documentElement.style;
   root.setProperty('--ani-duration', `${Math.round(600 / state.speed)}ms`);
   root.setProperty('--icon-color', state.color || 'currentColor');
-  for (const c of cards) {
-    c.svg.setAttribute('stroke-width', state.stroke);
-    if (state.trigger === 'hover') c.svg.removeAttribute('data-ani-trigger');
-    else c.svg.setAttribute('data-ani-trigger', state.trigger);
-  }
+  for (const card of grid.children) dress(card.firstElementChild);
+  if (state.trigger === 'loop') keepLooping();
   grid.classList.toggle('click-mode', state.trigger === 'click');
 }
 
-$('#q').addEventListener('input', (e) => { state.q = e.target.value; applyFilter(); });
+$('#q').addEventListener('input', (e) => { state.q = e.target.value; applyFilter(true); });
 $('#category').addEventListener('change', (e) => selectCategory(e.target.value));
 for (const b of document.querySelectorAll('.seg button')) {
   b.addEventListener('click', () => {
     state.trigger = b.dataset.trigger;
     for (const x of document.querySelectorAll('.seg button')) x.setAttribute('aria-pressed', String(x === b));
     applyStyle();
-    applyFilter();
+    showCount();
   });
 }
 $('#stroke').addEventListener('input', (e) => { state.stroke = e.target.value; $('#stroke-out').textContent = e.target.value; applyStyle(); });

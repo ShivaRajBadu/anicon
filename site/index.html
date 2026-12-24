@@ -12,6 +12,10 @@
   <link rel="canonical" href="https://shivarajbadu.github.io/anicon/">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ff4d2e' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 2 3 14h9l-1 8 10-12h-9l1-8z'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
+  <!-- The icon data is large: fetch it alongside the page, not after its script. -->
+  <link rel="modulepreload" href="dist/runtime.js">
+  <link rel="modulepreload" href="dist/all.js">
+  <link rel="preload" href="dist/manifest.json" as="fetch" crossorigin>
 </head>
 <body>
   <header class="top">
@@ -58,7 +62,7 @@
     </section>
 
     <section class="wrap">
-      <p class="result-count" id="result-count"></p>
+      <p class="result-count" id="result-count">Loading icons…</p>
       <div class="grid" id="grid"></div>
       <p class="empty" id="empty" hidden>No icons match. Try another word.</p>
     </section>

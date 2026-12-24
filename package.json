@@ -78,7 +78,7 @@
   ],
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node tests/react.mjs && node tests/verify.mjs",
+    "test": "node tests/react.mjs && node tests/verify.mjs && node tests/site.mjs",
     "test:package": "node tests/package.mjs",
     "prepublishOnly": "npm run build && npm test && npm run test:package",
     "sync": "node scripts/sync-icons.mjs",

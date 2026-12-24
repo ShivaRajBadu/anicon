@@ -319,7 +319,8 @@ All motion comes from 40 keyframe presets ([`src/presets.mjs`](src/presets.mjs))
 - accent lines are **seen only while an icon plays**, never at rest or afterwards,
 - each toggle **switches on and back** cleanly, and click fires `ani-toggle`,
 - click sounds are **rendered and measured**: every one of the 35 is short and clean, they are fetched only when an icon asks for sound, silent unless an icon opts in, silent when muted, and toggles rise when switched on and fall when switched off,
-- the string renderer, the DOM renderer, the web component and React SSR all produce the same markup.
+- the string renderer, the DOM renderer, the web component and React SSR all produce the same markup,
+- the demo page keeps only the rows in view in the document, and still lists, searches and filters every icon.
 
 ## FAQ
 
