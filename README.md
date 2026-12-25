@@ -32,7 +32,7 @@ Pure SVG + CSS. No animation library. About 1 kB per icon.
 
 ## Contents
 
-[Install](#install) · [React](#react) · [Toggle icons](#toggle-icons) · [Brand icons](#brand-icons) · [Vanilla JS](#vanilla-js) · [Web component](#web-component-no-build-step) · [Plain SVG](#plain-svg) · [Figma](#figma) · [Click sounds](#click-sounds) · [API](#api) · [Customise](#customise) · [How it works](#how-the-animations-are-made) · [FAQ](#faq) · [Development](#development) · [License](#license)
+[Install](#install) · [React](#react) · [Toggle icons](#toggle-icons) · [Brand icons](#brand-icons) · [Vanilla JS](#vanilla-js) · [Web component](#web-component-no-build-step) · [Plain SVG](#plain-svg) · [shadcn CLI](#shadcn-cli) · [Figma](#figma) · [Click sounds](#click-sounds) · [API](#api) · [Customise](#customise) · [How it works](#how-the-animations-are-made) · [FAQ](#faq) · [Development](#development) · [License](#license)
 
 ## Install
 
@@ -174,6 +174,35 @@ With a bundler, `import 'anicon/element';` registers the same element. It loads 
 Every file in [`icons/`](icons) is a standalone SVG with its animation embedded in a `<style>` tag. Paste it inline into HTML, Webflow, Framer or WordPress and it animates on hover. Toggle SVGs switch on click through a one-line `onclick` attribute, so you don't need a script file.
 
 Keep the SVG inline. An SVG inside an `<img>` tag can't respond to the mouse.
+
+## shadcn CLI
+
+Every icon is also in a [shadcn registry](https://ui.shadcn.com/docs/registry) on the demo site. The shadcn CLI copies an icon into your project as a React file that is yours to edit. It installs no package, because the motion is CSS.
+
+```bash
+npx shadcn@latest add https://shivarajbadu.github.io/anicon/r/bell.json
+```
+
+This writes `components/anicon/bell.tsx`. The first icon also brings `components/anicon/anicon.tsx`, the small base that every icon shares.
+
+```jsx
+import { Bell } from '@/components/anicon/bell';
+
+<Bell />
+<Bell trigger="loop" size={32} />
+```
+
+To add icons by name, list the registry in your `components.json` once:
+
+```json
+{ "registries": { "@anicon": "https://shivarajbadu.github.io/anicon/r/{name}.json" } }
+```
+
+```bash
+npx shadcn@latest add @anicon/bell @anicon/menu-toggle
+```
+
+The files take `size`, `strokeWidth`, `absoluteStrokeWidth`, `trigger`, `duration` and any SVG prop. Toggles take `on`, `defaultOn` and `onToggle`. The base exports `play(ref.current)`. They work with React 18 and 19. Click sounds are in the npm package only.
 
 ## Figma
 
@@ -329,7 +358,8 @@ All motion comes from 40 keyframe presets ([`src/presets.mjs`](src/presets.mjs))
 - click sounds are **rendered and measured**: every one of the 35 is short and clean, they are fetched only when an icon asks for sound, silent unless an icon opts in, silent when muted, and toggles rise when switched on and fall when switched off,
 - the string renderer, the DOM renderer, the web component and React SSR all produce the same markup,
 - the demo page keeps only the rows in view in the document, and still lists, searches and filters every icon,
-- the Figma plugin lists every icon, and each SVG it inserts is **pixel-identical** to the icon at rest.
+- the Figma plugin lists every icon, and each SVG it inserts is **pixel-identical** to the icon at rest,
+- every file in the shadcn registry type-checks and renders the same SVG as the package's component, and with React in the page a spread of them plays on hover, on click and in a loop.
 
 ## FAQ
 
@@ -355,9 +385,11 @@ Set `--ani-duration` in CSS or pass `duration={900}`.
 
 ```bash
 npm install
-npm run build            # icons/, dist/, the demo site in _site/ and the Figma plugin panel
+npm run build            # icons/, dist/, the Figma plugin panel, and the demo site in _site/ with the shadcn registry
 npm test                 # React SSR + headless Chromium checks (npx playwright install chromium-headless-shell)
 npm run test:figma       # only the Figma plugin checks
+npm run test:registry    # only the shadcn registry checks
+npm run test:registry-cli   # the registry through the real shadcn CLI, in a fresh project (needs the network)
 npm run test:package     # pack the tarball, install it in a fresh project, check imports, types and tree-shaking
 node figma/listing.mjs   # redraw the plugin's icon and thumbnail in figma/listing/
 npm run filmstrip -- out.png bell trash lock   # frame-by-frame PNG of chosen icons

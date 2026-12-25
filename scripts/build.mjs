@@ -11,10 +11,12 @@
 //   dist/anicon.css   shared stylesheet
 //   dist/manifest.json        name, motion, categories, tags, aliases
 //   figma/plugin/ui.html      the Figma plugin's panel, with every icon in it
+//   _site/r/<name>.json       the shadcn registry: each icon as a React source file
 import { mkdirSync, readFileSync, rmSync, writeFileSync, cpSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
+import { writeRegistry } from './registry.mjs';
 import { analyze } from '../src/motion.mjs';
 import { compile, usedPresets } from '../src/compile.mjs';
 import { CORE_CSS, fullCss, presetCss } from '../src/presets.mjs';
@@ -235,6 +237,16 @@ if (existsSync(join(root, 'site'))) {
   // A page of its own for each icon and category, and the sitemap (scripts/pages.mjs); "homepage" is the base address.
   const pages = writePages({ root, out, site: pkg.homepage, icons, toSvg, component: (name) => reactDisplay.get(name), write });
   console.log(`site: ${pages.length} pages in sitemap.xml`);
+}
+
+// ---- what tools read from the site -----------------------------------------
+// r/ is a shadcn registry: each icon as a React file the shadcn CLI copies into a project
+// (scripts/registry.mjs).
+if (existsSync(join(root, '_site'))) {
+  const out = join(root, '_site');
+  const repo = pkg.repository.url.replace(/^git\+|\.git$/g, '');
+  const items = writeRegistry({ root, out, site: pkg.homepage, repo, names, icons, about: manifest, component: (name) => reactDisplay.get(name), write });
+  console.log(`site: ${items.length} registry items in r/`);
 }
 
 console.log(`Built ${names.length} animated icons (${exportNames.size} export names incl. aliases).`);

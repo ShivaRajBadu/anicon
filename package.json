@@ -78,8 +78,10 @@
   ],
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node tests/react.mjs && node tests/verify.mjs && node tests/site.mjs && node tests/figma.mjs",
+    "test": "node tests/react.mjs && node tests/verify.mjs && node tests/site.mjs && node tests/figma.mjs && node tests/registry.mjs",
     "test:figma": "node tests/figma.mjs",
+    "test:registry": "node tests/registry.mjs",
+    "test:registry-cli": "node tests/registry-cli.mjs",
     "test:package": "node tests/package.mjs",
     "prepublishOnly": "npm run build && npm test && npm run test:package",
     "sync": "node scripts/sync-icons.mjs",
@@ -97,6 +99,7 @@
   },
   "devDependencies": {
     "@figma/plugin-typings": "^1.143.0",
+    "@types/react": "^19.3.4",
     "playwright": "^1.66.1",
     "pngjs": "^7.0.0",
     "react": "^19.3.1",
