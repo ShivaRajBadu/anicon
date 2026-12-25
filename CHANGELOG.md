@@ -2,7 +2,7 @@
 
 All notable changes to this package are documented here. The project follows [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 1.1.0 (2026-12-25)
 
 - 4,701 more outline icons, for 7,007 icons in total: 6,900 outline icons, 89 brand logos and 18 toggles. Every new icon has its own animation and passes the same browser checks.
 - Two more categories, Interface and Symbols.
@@ -14,6 +14,13 @@ All notable changes to this package are documented here. The project follows [Se
 - Accents on a few well-known icons, drawn only while they play: sparks around a heart, a star and a check, ring marks beside a bell, speed lines behind a truck and a paper plane, a thud under a map pin. `.ani { --ani-accents: none; }` turns them off.
 - A check mark is drawn the way a hand writes it, short stroke first. A looping spinner turns at one steady speed. The `bolt` icon, a hex bolt, turns instead of flashing like lightning. In `adjustments` and `settings-2` a knob and its track slide together, where before the knob left its track.
 - Icons with a badge (`flag-minus`, `settings-key`, `bell-star`) move as a whole. A base whose outline was cut to make room for the badge keeps its motion, where before only its uncut strokes moved. The base and the badge keep out of each other's way: a part that has no room moves less.
+
+New around the package, and not part of the npm tarball:
+
+- A shadcn registry on the demo site. `npx shadcn@latest add https://shivarajbadu.github.io/anicon/r/bell.json` copies an icon into a project as a React file with no dependency. Every icon is there under its name.
+- `llms.txt` and `llms-full.txt` on the demo site describe the library to AI coding tools: how to install and use it, and the name of every icon.
+- A Figma plugin in the repo's `figma/` folder. It searches the icons, previews their motion and inserts them as static vectors, and it can build the whole set as a component library. It is not in the Figma Community yet.
+- The demo page draws only the rows in view, so it stays smooth with 7,007 icons.
 
 ## 1.0.0 (2026-12-18)
 
