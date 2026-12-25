@@ -8,10 +8,11 @@
 //   3. filter:  search and categories list the right icons, from the first one on
 //   4. state:   toggles, trigger, stroke and clicks work the same on cards drawn later
 //   5. sizes:   a resize keeps the visitor's place; a phone has no sideways scroll
+//   6. pages:   each icon and category page is an address of its own, linked, with its code
 // Usage: node tests/site.mjs [site dir]   (after npm run build; exit code 1 on any failure)
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { extname, join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
@@ -324,6 +325,38 @@ try {
   v = await look();
   audit(v, everything, 'on a phone, a third of the way in');
   const phoneColumns = v.grid.cols;
+
+  // ---- 6: a page of its own for each icon and category, read as a crawler reads it ----
+  const repo = join(dirname(fileURLToPath(import.meta.url)), '..');
+  const site = JSON.parse(readFileSync(join(repo, 'package.json'), 'utf8')).homepage;
+  const raw = (path) => (existsSync(join(root, path)) ? readFileSync(join(root, path), 'utf8') : '');
+  const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const canonical = (path) => [...raw(!path || path.endsWith('/') ? `${path}index.html` : path).matchAll(/<link rel="canonical" href="([^"]*)">/g)].map((m) => m[1]).join(' ');
+  const sitemap = [...raw('sitemap.xml').matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+  expect(sitemap[0] === site && sitemap.every((url) => canonical(url.slice(site.length)) === url), 'the sitemap starts with the home page and lists pages that are their own canonical', sitemap.filter((url) => canonical(url.slice(site.length)) !== url));
+  const pages = readdirSync(join(root, 'categories')).flatMap((c) => [[`categories/${c}/`, ''], ...listFor('', c).map((n) => [`icons/${n}/`, `categories/${c}/`, n])]);
+  for (const [path, parent, name] of pages) {
+    const html = raw(`${path}index.html`);
+    const title = (html.match(/<title>([^<]*)<\/title>/) || [])[1] || '';
+    const missing = [
+      !raw(`${parent}index.html`).includes(`href="${parent && '../../'}${path}"`) && `a link from /${parent}`,
+      (canonical(path) !== site + path || !html.includes(`<meta property="og:url" content="${site + path}">`)) && 'its own canonical and og:url',
+      !sitemap.includes(site + path) && 'a place in the sitemap',
+      !(title.endsWith(' · Anicon animated SVG icons') && !/\d[\d,]*\+|\d,\d{3}|\d{3,}/.test(title)) && 'a title that names Anicon animated SVG icons, with no count',
+      !(html.includes(`"name":"Anicon animated SVG icons","url":"${site}"`) && html.includes('"codeRepository":"https://github.com/ShivaRajBadu/anicon"')) && 'structured data that names Anicon with its address and repository',
+      name && !(html.includes(`<code>${name}</code>`) && /import \{ [A-Z]\w* \} from 'anicon\/react';/.test(html)) && 'its name and React code',
+      name && !html.includes(esc(readFileSync(join(repo, 'icons', `${name}.svg`), 'utf8').trim())) && 'its SVG as in icons/, with only its own CSS',
+    ].filter(Boolean);
+    expect(!missing.length, `/${path} is a page of its own`, missing);
+  }
+  // In the browser: no new page scrolls sideways on a 320px phone, and a toggle's page switches from the keyboard.
+  const wide = [];
+  for (const [path] of pages) if ((await page.goto(`${base}/${path}`)) && await page.evaluate(() => document.documentElement.scrollWidth) > 320) wide.push(path);
+  expect(!wide.length, 'no new page scrolls sideways on a 320px phone', wide);
+  await page.goto(`${base}/icons/${toggles[0]}/`);
+  await page.focus('button.stage');
+  await page.keyboard.press('Enter');
+  expect(await page.getAttribute('button.stage svg', 'data-state') === 'on' && await page.getAttribute('button.stage', 'aria-pressed') === 'true', 'a toggle\'s page switches it from the keyboard');
 
   expect(!errors.length, 'the page reports no errors', errors);
   console.log(`site: ${everything.length} icons listed, at most ${mostCards} cards and ${mostElements} elements in the page at once (${columns} columns at 1280px, ${phoneColumns} on a 320px phone)`);

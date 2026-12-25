@@ -21,6 +21,7 @@ import { TOGGLES, buildToggles } from '../src/toggles.mjs';
 import { loadSets, selectIcons } from '../src/artwork.mjs';
 import { soundOf } from '../src/soundfor.mjs';
 import { names as soundNames } from '../src/sounds.js';
+import { writePages } from './pages.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 // The outline icons: every set in data/, minus what an earlier set already has.
@@ -191,6 +192,9 @@ if (existsSync(join(root, 'site'))) {
   rmSync(out, { recursive: true, force: true });
   cpSync(join(root, 'site'), out, { recursive: true });
   cpSync(dist, join(out, 'dist'), { recursive: true });
+  // A page of its own for each icon and category, and the sitemap (scripts/pages.mjs); "homepage" is the base address.
+  const pages = writePages({ root, out, site: pkg.homepage, icons, toSvg, component: (name) => reactDisplay.get(name), write });
+  console.log(`site: ${pages.length} pages in sitemap.xml`);
 }
 
 console.log(`Built ${names.length} animated icons (${exportNames.size} export names incl. aliases).`);
