@@ -78,7 +78,7 @@
   ],
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node tests/react.mjs && node tests/verify.mjs && node tests/site.mjs && node tests/figma.mjs && node tests/registry.mjs",
+    "test": "node tests/react.mjs && node tests/verify.mjs && node tests/site.mjs && node tests/figma.mjs && node tests/registry.mjs && node tests/llms.mjs",
     "test:figma": "node tests/figma.mjs",
     "test:registry": "node tests/registry.mjs",
     "test:registry-cli": "node tests/registry-cli.mjs",

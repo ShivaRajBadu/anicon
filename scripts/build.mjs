@@ -12,10 +12,12 @@
 //   dist/manifest.json        name, motion, categories, tags, aliases
 //   figma/plugin/ui.html      the Figma plugin's panel, with every icon in it
 //   _site/r/<name>.json       the shadcn registry: each icon as a React source file
+//   _site/llms.txt            the library described for AI coding tools
 import { mkdirSync, readFileSync, rmSync, writeFileSync, cpSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
+import { writeLlms } from './llms.mjs';
 import { writeRegistry } from './registry.mjs';
 import { analyze } from '../src/motion.mjs';
 import { compile, usedPresets } from '../src/compile.mjs';
@@ -241,12 +243,13 @@ if (existsSync(join(root, 'site'))) {
 
 // ---- what tools read from the site -----------------------------------------
 // r/ is a shadcn registry: each icon as a React file the shadcn CLI copies into a project
-// (scripts/registry.mjs).
+// (scripts/registry.mjs). llms.txt describes the library to AI coding tools (scripts/llms.mjs).
 if (existsSync(join(root, '_site'))) {
   const out = join(root, '_site');
   const repo = pkg.repository.url.replace(/^git\+|\.git$/g, '');
   const items = writeRegistry({ root, out, site: pkg.homepage, repo, names, icons, about: manifest, component: (name) => reactDisplay.get(name), write });
-  console.log(`site: ${items.length} registry items in r/`);
+  writeLlms({ root, out, pkg, site: pkg.homepage, repo, names, brands: BRANDS.length, toggles: TOGGLES.length, write });
+  console.log(`site: ${items.length} registry items in r/, llms.txt and llms-full.txt`);
 }
 
 console.log(`Built ${names.length} animated icons (${exportNames.size} export names incl. aliases).`);

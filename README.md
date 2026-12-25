@@ -381,11 +381,14 @@ The SVGs import as static icons. Animation needs a browser. For Figma there is a
 **How do I change the speed?**<br>
 Set `--ani-duration` in CSS or pass `duration={900}`.
 
+**Is there an `llms.txt` for AI coding tools?**<br>
+Yes. [llms.txt](https://shivarajbadu.github.io/anicon/llms.txt) is the short index, and [llms-full.txt](https://shivarajbadu.github.io/anicon/llms-full.txt) holds this README and the name of every icon. Both are written by the build, so they match the current version.
+
 ## Development
 
 ```bash
 npm install
-npm run build            # icons/, dist/, the Figma plugin panel, and the demo site in _site/ with the shadcn registry
+npm run build            # icons/, dist/, the Figma plugin panel, and the demo site in _site/ with the shadcn registry and llms.txt
 npm test                 # React SSR + headless Chromium checks (npx playwright install chromium-headless-shell)
 npm run test:figma       # only the Figma plugin checks
 npm run test:registry    # only the shadcn registry checks
