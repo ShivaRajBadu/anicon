@@ -73,9 +73,6 @@ export function writePages({ root, out, site, icons, toSvg, component, write }) 
       const stage = icon.toggle
         ? `<button type="button" class="stage" aria-label="${esc(m.title)}" aria-pressed="false" onclick="const s=this.firstElementChild,on=s.dataset.state!=='on';s.dataset.state=on?'on':'off';this.setAttribute('aria-pressed',on)">${toSvg(icon, { size: 96 })}</button>`
         : `<div class="stage ani-trigger">${toSvg(icon, { size: 96 })}</div>`;
-      // npm i anicon installs 1.0.0 until the next release: the same drawings, with the motion presets
-      // (wiggle, bounce …) from before they were redrawn. Take this note out once the release is on npm.
-      const moves = [...usedPresets(icon.tree)].join(' and ');
       html(`icons/${m.name}/`, {
         title: `Animated ${label} icon · ${NAME}`, description: `${label}: an animated SVG icon ${icon.toggle ? 'with two states' : `with a ${m.motion} motion`}. Copy its SVG, or import ${name} from anicon/react. ${NAME}.`,
         type: 'ItemPage', about: { '@type': 'SoftwareSourceCode', name: `${label} animated SVG icon`, codeSampleType: 'code snippet', programmingLanguage: ['SVG', 'CSS', 'JavaScript'], keywords: m.tags.join(', '), isPartOf: { '@id': `${site}#library` } },
@@ -83,7 +80,7 @@ export function writePages({ root, out, site, icons, toSvg, component, write }) 
         body: `<h1>${esc(label)}</h1>\n<p class="lede">${icon.toggle ? 'A two-state animated SVG toggle icon. Click it, or press Enter on it, to switch.' : `${category === 'brands' ? `The ${esc(m.title)} logo as an` : 'An'} animated SVG icon. Hover over it to play its ${m.motion} motion.`}</p>\n${stage}
 <p class="detail-meta">Name <code>${m.name}</code> · motion ${m.motion} · tags ${esc(m.tags.join(', '))} · in <a href="../../categories/${category}/">${group}</a></p>
 <section class="usage"><h2>Code</h2><div class="usage-grid">
-<article><h3>React</h3><pre><code>${esc(react)}</code></pre>${moves && `<p>Today npm i anicon gives version 1.0.0: the same drawing, with the 1.0.0 timing of its ${moves} motion. The preview and the SVG on this page have the newer timing, which comes to npm with the next release.</p>`}</article>
+<article><h3>React</h3><pre><code>${esc(react)}</code></pre></article>
 <article><h3>SVG</h3><pre><code>${esc(readFileSync(join(root, 'icons', `${m.name}.svg`), 'utf8').trim())}</code></pre><p>Paste it inline: its style holds this icon's motion only. In an img tag an SVG cannot move.${icon.toggle ? ' Its onclick switches it with a mouse; the React example also switches from the keyboard.' : ''}</p></article>
 </div></section>`,
       });
