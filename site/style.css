@@ -54,6 +54,12 @@ code, pre, kbd { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospac
 }
 .hero-icon:nth-child(3n + 1) .ani { color: var(--accent); }
 
+.launch-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; margin-top: 24px; padding: 14px 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.launch-banner .launch-badge { flex: none; display: inline-flex; line-height: 0; max-width: 100%; }
+.launch-banner .launch-badge img { display: block; width: 250px; max-width: 100%; height: auto; }
+.launch-banner p { margin: 0; color: var(--muted); font-size: 14px; max-width: 62ch; }
+.launch-banner p a { color: var(--ink); }
+
 .controls-shell { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); border-block: 1px solid var(--line); }
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 0; }
 .search { flex: 1 1 280px; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--muted); }

@@ -14,6 +14,10 @@ Pure SVG + CSS. No animation library. About 1 kB per icon.
 [![zero dependencies](https://img.shields.io/badge/dependencies-0-black)](package.json)
 [![verified in Chromium](https://github.com/ShivaRajBadu/anicon/actions/workflows/verify.yml/badge.svg)](https://github.com/ShivaRajBadu/anicon/actions/workflows/verify.yml)
 
+<br>
+
+<a href="https://www.producthunt.com/posts/anicon-2?utm_source=badge-featured&amp;utm_medium=badge&amp;utm_souce=badge-anicon-2"><img src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1393577&amp;theme=light" alt="Anicon - Animated SVG icons for React, with no animation library | Product Hunt" width="250" height="54"></a>
+
 <img src="assets/preview.gif" alt="Animated icons: a bell rings, a menu turns into a close button, a trash lid lifts, Wi-Fi waves fill in, a heart fills, clock hands sweep and chart bars grow" width="760">
 
 </div>
